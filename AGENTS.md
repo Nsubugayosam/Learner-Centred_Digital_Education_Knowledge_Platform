@@ -1,0 +1,2085 @@
+# AGENTS.md
+
+## Learner-Centred Digital Education and Knowledge Platform
+
+This file defines mandatory implementation instructions for coding agents and developers working in this repository.
+
+It applies to:
+
+- Codex
+- Claude Code
+- other AI coding agents
+- human developers
+- reviewers
+- implementation assistants
+
+The purpose of this file is to prevent architectural drift, duplicated platform capabilities, undocumented changes, false completion claims and loss of implementation knowledge.
+
+---
+
+# 1. Core Instruction
+
+Before making significant implementation changes:
+
+> **Read the relevant project documentation first.**
+
+Do not infer architecture from folder names, existing code, previous projects or personal assumptions when the repository documentation already defines the intended design.
+
+The documentation is the primary implementation context.
+
+---
+
+# 2. Repository Documentation
+
+The main platform architecture is located under:
+
+```text
+docs/platform/
+```
+
+Expected documents include:
+
+```text
+01-problem-statement.md
+02-business-requirements.md
+03-srs.md
+04-domain-capability-design.md
+05-system-architecture.md
+06-service-module-design.md
+07-data-architecture.md
+08-api-integration-design.md
+09-event-driven-architecture.md
+10-security-privacy-access-control.md
+11-ai-rag-architecture.md
+12-frontend-ux-architecture.md
+13-subscription-commercial-access.md
+14-observability-monitoring-audit.md
+15-deployment-infrastructure.md
+16-testing-qa-strategy.md
+17-implementation-roadmap.md
+18-requirements-traceability-matrix.md
+```
+
+The Virtual Laboratory architecture is located under:
+
+```text
+docs/virtual-laboratory/
+```
+
+Expected documents include:
+
+```text
+README.md
+01-problem-statement.md
+02-solution-document.md
+03-brd.md
+04-srs.md
+05-system-architecture.md
+06-domain-architecture-design.md
+07-experiment-simulation-model.md
+08-ai-rag-design.md
+09-future-roadmap.md
+10-requirements-traceability-matrix.md
+```
+
+Project execution records are located under:
+
+```text
+docs/project-management/
+```
+
+Architecture Decision Records are located under:
+
+```text
+docs/adr/
+```
+
+---
+
+# 3. Required Reading Before Significant Work
+
+Before implementing a substantial feature, service, architectural change or new integration, review:
+
+```text
+Relevant architecture documents
++
+17-implementation-roadmap.md
++
+18-requirements-traceability-matrix.md
++
+docs/project-management/01-implementation-progress-tracker.md
++
+active phase notes
++
+open risks
++
+open blockers
++
+relevant ADRs
+```
+
+For Virtual Laboratory work, also read the relevant files under:
+
+```text
+docs/virtual-laboratory/
+```
+
+especially:
+
+```text
+05-system-architecture.md
+06-domain-architecture-design.md
+07-experiment-simulation-model.md
+08-ai-rag-design.md
+10-requirements-traceability-matrix.md
+```
+
+---
+
+# 4. Do Not Rebuild Existing Foundations
+
+The project already has reusable foundation components.
+
+These include:
+
+```text
+API Gateway Service
+Discovery Service
+Authentication Service
+Infrastructure Baseline
+```
+
+They have already been used in other projects.
+
+The default approach is:
+
+```text
+Existing Service
+      ↓
+Review Against Current Architecture
+      ↓
+Identify Gaps
+      ↓
+Modify Where Required
+      ↓
+Regression Test
+      ↓
+Adopt Into Education Platform
+```
+
+Do not rebuild these components from scratch unless the existing implementation is demonstrably incompatible with the current architecture.
+
+---
+
+# 5. Existing API Gateway
+
+The existing API Gateway should be reviewed for:
+
+```text
+/api/v1/** routing
+authentication filters
+authorization integration
+correlation IDs
+CORS
+rate limiting
+error handling
+service discovery
+OpenTelemetry
+trace propagation
+```
+
+Modify only what is required.
+
+Do not create a second gateway.
+
+---
+
+# 6. Existing Discovery Service
+
+The existing Eureka-based Discovery Service should be reused where compatible.
+
+Review:
+
+```text
+service registration
+deregistration
+health integration
+multiple instances
+gateway discovery
+service naming
+```
+
+Do not introduce another discovery mechanism without an architectural decision.
+
+---
+
+# 7. Existing Authentication Service
+
+The Authentication Service is a mature reusable foundation.
+
+It owns:
+
+```text
+User
+Account
+Credentials
+Authentication
+Tokens
+Roles
+Permissions
+Account Lifecycle
+```
+
+It does not own:
+
+```text
+Learner Profile
+Organisation Membership
+Coaching Relationship
+Learning Activity
+Mastery
+```
+
+Do not create another identity or authentication service.
+
+---
+
+# 8. User Is Not Learner
+
+Preserve this invariant:
+
+```text
+User
+≠
+Learner
+```
+
+`User` belongs to Authentication.
+
+`Learner` belongs to Learner Service.
+
+Do not merge the two concepts simply because one person may have both.
+
+---
+
+# 9. Learner Is Independent of Organisation
+
+A learner must be able to exist without:
+
+```text
+School
+Organisation
+Class
+Tutor
+Coach
+```
+
+Valid scenario:
+
+```text
+Person
+  ↓
+Learner Profile
+  ↓
+Personal Learning
+```
+
+Do not require `organisationId` for all learner activity.
+
+---
+
+# 10. Learner Context Model
+
+A learner may simultaneously participate in:
+
+```text
+Personal Learning
+School
+Coaching Relationship
+Study Group
+Exam Preparation
+Educational Programme
+```
+
+Do not model one global:
+
+```text
+currentSchoolId
+```
+
+as the learner's identity context.
+
+---
+
+# 11. Organisation Does Not Own Learner Identity
+
+Organisation Service owns relationships such as:
+
+```text
+Membership
+Class
+Stream
+Programme
+Educator Assignment
+Coaching Relationship
+Relationship Scope
+```
+
+It does not own the learner profile itself.
+
+---
+
+# 12. Service Boundaries
+
+Respect documented service ownership.
+
+## Authentication Service
+
+Owns:
+
+```text
+User
+Credentials
+Authentication
+Roles
+Permissions
+Tokens
+```
+
+## Learner Service
+
+Owns:
+
+```text
+Learner Profile
+Learner Status
+Preferences
+Stable Learner ID
+```
+
+## Organisation Service
+
+Owns:
+
+```text
+Organisation
+Membership
+School Structure
+Academic Year
+Class
+Stream
+Programme
+Educator Assignment
+Coaching Relationship
+Relationship Scope
+```
+
+## Curriculum Service
+
+Owns:
+
+```text
+Curriculum Framework
+Level
+Subject
+Topic
+Concept
+Learning Outcome
+Prerequisite
+Concept Relationships
+```
+
+## Library Service
+
+Owns:
+
+```text
+Resource
+Book
+Author
+Publisher
+Edition
+Metadata
+Reader State
+Reading Position
+Bookmark
+Highlight
+Annotation
+```
+
+## Learning Service
+
+Owns:
+
+```text
+Learning Activity
+Learning Session
+Goal
+Plan
+Practice
+Exercise
+Feedback
+Revision
+Pathway
+Study Group Learning
+Independent Learning
+```
+
+## Assessment Service
+
+Owns:
+
+```text
+Question Bank
+Assessment
+Submission
+Marking
+Grade
+Official Result
+Rubric
+Assessment Feedback
+```
+
+## Learner Progress Service
+
+Owns:
+
+```text
+Evidence Interpretation
+Concept Progress
+Mastery Indicators
+Learning Gaps
+Strengths
+Development Areas
+Recommendations
+Revision Intelligence
+```
+
+## AI Service
+
+Owns:
+
+```text
+Explanation
+Simplification
+Hints
+RAG
+Guided Reasoning
+Learner Explanation Analysis
+Practice Generation Assistance
+Recommendation Assistance
+```
+
+AI is non-authoritative.
+
+## Laboratory Service
+
+Owns:
+
+```text
+Experiment
+Experiment Version
+Scientific Model
+Simulation
+Experiment Attempt
+Observation
+Measurement
+Experimental Data
+Analysis
+Reflection
+Practical Evidence
+Experiment Governance
+```
+
+---
+
+# 13. Reading Does Not Equal Mastery
+
+Preserve:
+
+```text
+Resource Access
+≠
+Understanding
+```
+
+and:
+
+```text
+Reading
+≠
+Mastery
+```
+
+Do not update learner mastery solely because content was opened or completed.
+
+---
+
+# 14. Activity, Completion, Evidence and Mastery Are Different
+
+Preserve:
+
+```text
+Activity
+≠
+Completion
+≠
+Evidence
+≠
+Mastery
+```
+
+A completed learning activity may produce evidence.
+
+Learner Progress interprets evidence.
+
+No activity service should silently declare global mastery.
+
+---
+
+# 15. Assessment Authority
+
+Assessment Service owns official assessment results.
+
+Do not allow:
+
+```text
+Learning Service
+AI Service
+Laboratory Service
+```
+
+to silently become the owner of official grades or formal assessment results.
+
+---
+
+# 16. Learner Progress Authority
+
+Learner Progress owns interpretation of learning evidence.
+
+Other services may produce evidence.
+
+They do not own global progress interpretation.
+
+---
+
+# 17. AI Is Non-Authoritative
+
+AI may:
+
+```text
+Explain
+Guide
+Suggest
+Generate Draft Practice
+Analyse Learner Explanation
+Recommend
+```
+
+AI must not silently determine:
+
+```text
+Official Grade
+Mastery
+Access Permission
+Scientific Simulation Outcome
+```
+
+---
+
+# 18. Virtual Laboratory Scientific Authority
+
+For Laboratory work, preserve:
+
+```text
+Learner Action
+      ↓
+Scientific Model
+      ↓
+Simulation
+      ↓
+Scientific Outcome
+      ↓
+AI Explanation
+```
+
+Never:
+
+```text
+Learner Action
+      ↓
+AI
+      ↓
+Scientific Outcome
+```
+
+The scientific model is authoritative.
+
+---
+
+# 19. Virtual Laboratory Service Strategy
+
+The Virtual Laboratory should begin as:
+
+```text
+laboratory-service
+```
+
+Do not immediately create:
+
+```text
+experiment-service
+apparatus-service
+material-service
+measurement-service
+simulation-service
+```
+
+without demonstrated technical need.
+
+A new Laboratory service extraction requires justification such as:
+
+```text
+Independent Scaling
+Special Runtime
+GPU Requirements
+Security Isolation
+Team Ownership
+Independent Deployment
+```
+
+---
+
+# 20. Virtual Laboratory Initial Rendering
+
+Initial implementation should be:
+
+```text
+2D-first
+```
+
+Do not introduce VR, AR or large 3D environments unless a documented educational requirement justifies them.
+
+---
+
+# 21. Virtual Laboratory Initial Experiment Strategy
+
+Start with a small validated experiment catalogue.
+
+Recommended:
+
+```text
+3–5 high-quality Chemistry experiments
+```
+
+Do not attempt hundreds of experiments before the simulation model, validation process and learner experience are proven.
+
+---
+
+# 22. Virtual Laboratory Versioning
+
+Published experiments must be versioned.
+
+Historical attempts must reference the exact experiment version they used.
+
+Where scientific behaviour changes, preserve the relevant scientific-model version as well.
+
+---
+
+# 23. Virtual Laboratory Governance
+
+Experiment publication should follow:
+
+```text
+DRAFT
+ ↓
+REVIEW
+ ↓
+SCIENTIFICALLY_VALIDATED
+ ↓
+EDUCATIONALLY_VALIDATED
+ ↓
+APPROVED
+ ↓
+PUBLISHED
+ ↓
+SUPERSEDED / ARCHIVED
+```
+
+Do not publish unvalidated scientific experiments merely because the software works.
+
+---
+
+# 24. Database Architecture
+
+The initial database strategy is:
+
+```text
+One Physical PostgreSQL Database
++
+Schema Per Service
+```
+
+Example:
+
+```text
+education_platform_db
+├── identity_schema
+├── learner_schema
+├── organisation_schema
+├── curriculum_schema
+├── library_schema
+├── learning_schema
+├── assessment_schema
+├── learner_progress_schema
+├── notification_schema
+├── analytics_schema
+├── audit_schema
+└── laboratory_schema
+```
+
+---
+
+# 25. Service Owns Its Schema
+
+Each service reads and writes only its own schema.
+
+Example:
+
+```text
+learner-service
+→ learner_schema
+
+laboratory-service
+→ laboratory_schema
+```
+
+---
+
+# 26. No Cross-Schema SQL
+
+This is prohibited:
+
+```text
+SELECT ...
+FROM laboratory_schema.attempt a
+JOIN learner_schema.learner l ...
+```
+
+Do not solve integration problems by querying another service's schema.
+
+---
+
+# 27. No Cross-Service Database Foreign Keys
+
+Do not create database foreign keys from one service schema into another service schema.
+
+Use stable logical IDs instead.
+
+Example:
+
+```text
+learnerId
+conceptId
+assessmentId
+organisationId
+```
+
+---
+
+# 28. Kafka for Normal Backend Business Integration
+
+Apache Kafka is the normal backend integration mechanism for business facts across independently owned domains.
+
+Prefer:
+
+```text
+Service A
+   ↓
+Business Event
+   ↓
+Kafka
+   ↓
+Service B
+```
+
+instead of synchronous service chains.
+
+---
+
+# 29. Avoid Distributed REST Chains
+
+Avoid designs such as:
+
+```text
+Gateway
+ ↓
+Service A
+ ↓ REST
+Service B
+ ↓ REST
+Service C
+ ↓ REST
+Service D
+```
+
+for normal domain coordination.
+
+This creates distributed-monolith behaviour.
+
+---
+
+# 30. Synchronous APIs Are Still Allowed
+
+Synchronous HTTP is appropriate for:
+
+```text
+Frontend → Gateway → Service
+```
+
+and selected explicit interactions where architecture requires immediate response.
+
+The rule against REST chains applies primarily to backend domain integration.
+
+---
+
+# 31. Kafka Topic Convention
+
+Use:
+
+```text
+education.<domain>.events
+```
+
+Examples:
+
+```text
+education.learner.events
+education.learning.events
+education.assessment.events
+education.laboratory.events
+```
+
+---
+
+# 32. Event Names
+
+Use past-tense business facts.
+
+Examples:
+
+```text
+LearnerCreated
+PracticeCompleted
+AssessmentSubmitted
+ExperimentCompleted
+ExperimentEvidenceRecorded
+```
+
+Avoid command-like event names where the event represents something that already happened.
+
+---
+
+# 33. Event Envelope
+
+Use the standard event envelope:
+
+```json
+{
+  "eventId": "...",
+  "eventType": "...",
+  "eventVersion": 1,
+  "occurredAt": "...",
+  "producer": "...",
+  "correlationId": "...",
+  "aggregateType": "...",
+  "aggregateId": "...",
+  "payload": {}
+}
+```
+
+Optional fields may include:
+
+```text
+causationId
+actorUserId
+context
+traceId
+```
+
+---
+
+# 34. Event Versioning
+
+Events must be versioned.
+
+Do not make breaking event payload changes without version strategy.
+
+---
+
+# 35. Idempotent Consumers
+
+Assume Kafka can deliver messages more than once.
+
+Consumers must safely handle duplicate events.
+
+---
+
+# 36. Transactional Outbox
+
+Important domain events should use a transactional outbox.
+
+Pattern:
+
+```text
+Domain State Change
+      +
+Outbox Record
+      ↓
+Local Transaction Commit
+      ↓
+Kafka Publication
+```
+
+Do not implement distributed transactions.
+
+---
+
+# 37. Retry and Dead-Letter Handling
+
+Kafka consumers should support:
+
+```text
+Retry
+Dead-Letter Handling
+Operational Visibility
+Replay
+```
+
+where appropriate.
+
+---
+
+# 38. API Versioning
+
+Public/internal Gateway APIs should use:
+
+```text
+/api/v1/...
+```
+
+Do not introduce unversioned API conventions without explicit architectural decision.
+
+---
+
+# 39. Frontend Architecture
+
+The primary frontend is:
+
+```text
+Next.js
+```
+
+Use one coherent learner experience.
+
+Do not create separate unrelated frontends for every domain unless future constraints justify it.
+
+---
+
+# 40. Browser Does Not Use Kafka
+
+Prohibited:
+
+```text
+Browser
+ ↓
+Kafka
+```
+
+All browser interaction goes through supported HTTP or future real-time application interfaces.
+
+---
+
+# 41. Frontend API Access
+
+Prefer:
+
+```text
+Presentation
+   ↓
+Feature Module
+   ↓
+State / Hooks
+   ↓
+API Client
+   ↓
+Gateway
+```
+
+Avoid scattered raw fetch calls throughout UI components.
+
+---
+
+# 42. Infrastructure Strategy
+
+Do not overbuild infrastructure early.
+
+Use the existing baseline.
+
+Local development may use Docker Compose.
+
+Production orchestration should evolve only when justified.
+
+Kubernetes is not automatically required.
+
+---
+
+# 43. Public Network Boundary
+
+Normally only:
+
+```text
+Frontend
+API Gateway
+```
+
+should be public.
+
+Backend services, Kafka and PostgreSQL should remain private/internal.
+
+---
+
+# 44. Observability
+
+Use:
+
+```text
+OpenTelemetry
++
+Jaeger
+```
+
+for distributed tracing.
+
+Also use:
+
+- structured logs;
+- metrics;
+- correlation IDs;
+- health checks.
+
+---
+
+# 45. Trace Propagation
+
+Trace/correlation information should propagate through:
+
+```text
+Frontend
+→ Gateway
+→ Service
+→ Kafka
+→ Consumer
+```
+
+where applicable.
+
+---
+
+# 46. Privacy in Telemetry
+
+Do not place sensitive learner data in logs/traces unnecessarily.
+
+Avoid logging:
+
+```text
+Authentication Tokens
+Full Private AI Conversations
+Full Learner Reflections
+Sensitive Assessment Content
+```
+
+---
+
+# 47. Testing Philosophy
+
+Quality is part of implementation.
+
+It is not a final phase.
+
+Each significant implementation should include appropriate:
+
+```text
+Unit Tests
+Integration Tests
+Contract Tests
+Security Tests
+E2E Tests
+Performance Tests
+Resilience Tests
+```
+
+---
+
+# 48. Linting
+
+Run appropriate linting/static checks for:
+
+```text
+Java
+Next.js / TypeScript
+Python
+```
+
+Do not leave significant lint failures unresolved.
+
+---
+
+# 49. Playwright and Chromium
+
+Use:
+
+```text
+Playwright
++
+Chromium
+```
+
+for important browser journeys.
+
+Examples:
+
+```text
+Independent learner login
+Browse curriculum
+Open resource
+Practice
+Assessment
+Progress
+Virtual Laboratory experiment
+```
+
+---
+
+# 50. Grype
+
+Use Grype for vulnerability scanning of:
+
+- dependencies where applicable;
+- container images;
+- artifacts.
+
+Critical findings must be reviewed.
+
+---
+
+# 51. NVD / CVE Review
+
+Use trusted vulnerability information such as NVD/CVE data to investigate findings.
+
+Do not treat every scanner result as equally severe without review.
+
+---
+
+# 52. Maven Dependency Tree
+
+For Java dependency issues use:
+
+```text
+mvn dependency:tree
+```
+
+to identify:
+
+- direct dependencies;
+- transitive dependencies;
+- conflicting versions;
+- source of vulnerable libraries.
+
+---
+
+# 53. OpenTelemetry Testing
+
+Tests or environment verification should confirm:
+
+- trace generation;
+- trace propagation;
+- service spans;
+- Kafka correlation where required.
+
+---
+
+# 54. Jaeger Verification
+
+Jaeger should be used to confirm that distributed flows are observable.
+
+Example:
+
+```text
+Gateway
+ ↓
+Learning Service
+ ↓
+Kafka
+ ↓
+Learner Progress
+```
+
+---
+
+# 55. Virtual Laboratory QA
+
+Laboratory work requires three independent quality dimensions:
+
+```text
+Software Correctness
++
+Scientific Correctness
++
+Educational Correctness
+```
+
+Passing software tests alone does not mean an experiment is ready.
+
+---
+
+# 56. Scientific Regression Tests
+
+Scientific models require known-input/expected-output tests.
+
+Example:
+
+```text
+Known Conditions
+      ↓
+Scientific Model
+      ↓
+Expected Scientific Outcome
+```
+
+These tests should be based on independently validated scientific expectations.
+
+---
+
+# 57. Do Not Mark Work Verified Without Tests
+
+Use status carefully.
+
+If code exists but verification was not completed:
+
+```text
+IMPLEMENTED
+```
+
+not:
+
+```text
+VERIFIED
+```
+
+Use `VERIFIED` only when required validation actually passed.
+
+---
+
+# 58. Current Implementation Roadmap
+
+Implementation follows capability phases.
+
+Current sequence:
+
+```text
+Phase 0
+Existing Foundation Alignment
+
+Phase 1
+Learner + Curriculum + Library
+
+Phase 2
+Learning + Practice + Revision
+
+Phase 3
+Assessment
+
+Phase 4
+Learner Progress
+
+Phase 5
+AI + RAG
+
+Phase 6
+Organisation / Teacher / Coaching Maturity
+
+Phase 7
+Notifications / Audit / Analytics / Operational Maturity
+
+Phase 8
+Virtual Laboratory Foundation
+
+Phase 9
+Virtual Laboratory Expansion
+
+Phase 10
+Commercial Access
+```
+
+---
+
+# 59. Commercial Work Is Deferred
+
+Do not implement full:
+
+```text
+Subscription
+Billing
+Payment
+Seat Management
+Usage Metering
+Commercial Entitlement Infrastructure
+```
+
+during early platform phases unless explicitly instructed through an approved requirement/change.
+
+---
+
+# 60. Feature Flags Are Not Entitlements
+
+Temporary feature flags or pilot controls may be used before commercial entitlement infrastructure exists.
+
+Do not treat them as the final subscription model.
+
+---
+
+# 61. First Platform Success Criterion
+
+The first major educational milestone is an independent learner completing:
+
+```text
+Discover
+ ↓
+Read
+ ↓
+Practice
+ ↓
+Assessment
+ ↓
+Evidence
+ ↓
+Progress
+ ↓
+Revision
+```
+
+without requiring school membership.
+
+---
+
+# 62. Second Platform Success Criterion
+
+The same learner should later be able to participate simultaneously in:
+
+```text
+Personal Learning
++
+School
++
+Tutor / Coach
+```
+
+with correct context isolation.
+
+---
+
+# 63. Implementation Progress Tracking
+
+The central progress tracker is:
+
+```text
+docs/project-management/
+01-implementation-progress-tracker.md
+```
+
+It must be updated after meaningful implementation work.
+
+---
+
+# 64. Phase Notes
+
+When a phase becomes active, ensure its phase note exists.
+
+Example:
+
+```text
+docs/project-management/02-phase-notes/
+phase-00-foundation-alignment.md
+```
+
+Phase notes should record reality, not merely copy architecture.
+
+---
+
+# 65. Risk Register
+
+Use:
+
+```text
+docs/project-management/
+03-risk-register.md
+```
+
+Record newly identified material risks.
+
+Examples:
+
+```text
+architecture drift
+security issue
+scientific-model risk
+performance risk
+dependency vulnerability
+scope risk
+privacy risk
+```
+
+---
+
+# 66. Issue / Blocker Register
+
+Use:
+
+```text
+docs/project-management/
+04-issue-blocker-register.md
+```
+
+A risk may happen.
+
+A blocker is currently preventing or materially delaying work.
+
+---
+
+# 67. Change Register
+
+Use:
+
+```text
+docs/project-management/
+05-change-register.md
+```
+
+Record meaningful changes to:
+
+- requirements;
+- service boundaries;
+- APIs;
+- Kafka contracts;
+- database design;
+- scope;
+- roadmap.
+
+---
+
+# 68. Architecture Decision Records
+
+Use:
+
+```text
+docs/adr/
+```
+
+Create an ADR for significant architectural decisions not already settled by existing documentation.
+
+Examples:
+
+```text
+introducing Redis
+extracting a new service
+changing Kafka serialization
+changing authentication architecture
+adding a vector database
+moving to a separate physical database
+```
+
+---
+
+# 69. Do Not Create ADRs for Trivial Changes
+
+Do not create ADRs for:
+
+```text
+variable renames
+small refactors
+CSS spacing
+obvious bug fixes
+```
+
+---
+
+# 70. Release Readiness
+
+Before closing a major phase or release, update the applicable readiness checklist.
+
+Verify applicable:
+
+```text
+requirements
+tests
+security
+Kafka
+database migrations
+Playwright
+Grype
+OpenTelemetry
+Jaeger
+documentation
+risks
+blockers
+```
+
+---
+
+# 71. Developer / Agent Startup Procedure
+
+Before beginning significant work:
+
+```text
+1. Read this AGENTS.md.
+2. Read relevant architecture docs.
+3. Read the roadmap.
+4. Read the requirements traceability matrix.
+5. Read current progress tracker.
+6. Read active phase notes.
+7. Review open risks.
+8. Review open blockers.
+9. Review relevant ADRs.
+10. Inspect existing code before proposing replacement architecture.
+```
+
+---
+
+# 72. Developer / Agent Work Procedure
+
+During implementation:
+
+```text
+Understand
+   ↓
+Implement
+   ↓
+Test
+   ↓
+Review Architecture Invariants
+   ↓
+Fix
+   ↓
+Document
+```
+
+---
+
+# 73. Developer / Agent Completion Procedure
+
+After meaningful work:
+
+```text
+1. Run applicable tests.
+2. Run linting.
+3. Run security checks where applicable.
+4. Verify tracing where applicable.
+5. Update progress tracker.
+6. Update active phase notes.
+7. Record new risks.
+8. Record blockers.
+9. Record approved changes.
+10. Add ADR if required.
+11. Update traceability status where appropriate.
+12. Leave clear next actions.
+```
+
+---
+
+# 74. Handoff Requirements
+
+If work stops before completion, record:
+
+```text
+What was completed
+What is in progress
+What remains
+Known failing tests
+Known blockers
+Important files changed
+Important decisions
+Current risks
+Recommended next action
+```
+
+Another developer or agent must be able to continue without relying on hidden context.
+
+---
+
+# 75. Do Not Hide Failed Tests
+
+Never claim success while hiding known failing tests.
+
+If a test cannot be run, state that explicitly in phase notes or handoff.
+
+---
+
+# 76. Do Not Invent Completion
+
+Do not mark features complete based solely on:
+
+```text
+Files created
+Endpoints present
+Code compiles
+```
+
+A working capability must satisfy the documented requirements and applicable verification.
+
+---
+
+# 77. Do Not Silently Change Architecture
+
+If implementation appears to require a change from documented architecture:
+
+```text
+Identify Difference
+      ↓
+Assess Reason
+      ↓
+Record Change
+      ↓
+ADR if Architectural
+      ↓
+Update Documentation if Approved
+      ↓
+Implement
+```
+
+Do not silently choose a different architecture.
+
+---
+
+# 78. Do Not Create Unnecessary Microservices
+
+Before creating a new service, ask:
+
+```text
+Does this capability require independent:
+- ownership?
+- scaling?
+- security?
+- deployment?
+- runtime?
+- availability?
+```
+
+If not, prefer an internal module.
+
+---
+
+# 79. Do Not Create Duplicate Platform Capabilities
+
+Before building something new, check whether it belongs to an existing domain.
+
+Examples:
+
+```text
+Login
+→ Authentication Service
+
+Learner Profile
+→ Learner Service
+
+Teacher Relationship
+→ Organisation Service
+
+Curriculum Concept
+→ Curriculum Service
+
+Official Grade
+→ Assessment Service
+
+Mastery
+→ Learner Progress Service
+```
+
+---
+
+# 80. Avoid Technology-Driven Scope
+
+Do not add technology simply because it is available.
+
+Examples requiring justification:
+
+```text
+Redis
+Elasticsearch
+GraphQL
+Kubernetes
+gRPC
+Vector Database
+WebSockets
+3D Engine
+GPU Runtime
+New Message Broker
+```
+
+Use only when the requirements justify them.
+
+---
+
+# 81. Prefer Simple Architecture Until Evidence Requires More
+
+The project should evolve approximately:
+
+```text
+Simple
+   ↓
+Observable
+   ↓
+Reliable
+   ↓
+Repeatable
+   ↓
+Scalable
+   ↓
+Highly Available
+```
+
+Do not jump immediately to maximum infrastructure complexity.
+
+---
+
+# 82. Requirements Traceability
+
+When implementing a significant requirement, reference the relevant requirement ID where practical.
+
+Example:
+
+```text
+Implements:
+LAB-SR-030
+LAB-SR-032
+```
+
+or:
+
+```text
+Implements:
+SR-LRN-001
+SR-LNG-004
+```
+
+This is especially useful in:
+
+- tasks;
+- PR descriptions;
+- phase notes;
+- tests.
+
+---
+
+# 83. Orphan Feature Rule
+
+If implementing a major feature with no documented requirement:
+
+> Stop and determine why it is being built.
+
+It may represent:
+
+- scope drift;
+- undocumented requirement;
+- valid new need requiring a change record.
+
+---
+
+# 84. Orphan Requirement Rule
+
+If a requirement has:
+
+```text
+No Owner
+No Implementation Plan
+No Verification
+```
+
+record it for investigation.
+
+---
+
+# 85. Security Principles
+
+Use:
+
+```text
+Default Deny
+Least Privilege
+Backend Enforcement
+Relationship-Aware Access
+Context-Aware Access
+```
+
+Do not trust frontend visibility as authorization.
+
+---
+
+# 86. Role Is Not Relationship
+
+Preserve:
+
+```text
+Role
+≠
+Relationship
+```
+
+A user being a `TEACHER` does not mean they may access every learner.
+
+They must also have appropriate scope.
+
+---
+
+# 87. Permission Is Not Entitlement
+
+Preserve:
+
+```text
+Permission
+≠
+Commercial Entitlement
+```
+
+Commercial entitlement is future-phase architecture.
+
+---
+
+# 88. Client Context Is Not Authorization
+
+A browser saying:
+
+```text
+organisationId = X
+```
+
+does not prove the user is authorised for Organisation X.
+
+Backend access control must validate actual relationships/permissions.
+
+---
+
+# 89. Audit Is Not Logging
+
+Preserve:
+
+```text
+Audit
+≠
+Operational Logs
+```
+
+Audit records should capture significant security/business actions.
+
+Logs support operations and debugging.
+
+---
+
+# 90. Sensitive Data
+
+Do not expose sensitive learner information unnecessarily through:
+
+- logs;
+- Kafka payloads;
+- traces;
+- exceptions;
+- AI prompts;
+- analytics labels.
+
+Use data minimisation.
+
+---
+
+# 91. Commit / Pull Request Guidance
+
+Where the workflow supports it, keep changes bounded.
+
+Prefer:
+
+```text
+One coherent capability
++
+Tests
++
+Documentation updates
+```
+
+over massive unrelated changes.
+
+---
+
+# 92. Avoid Whole-Platform Autonomous Rewrite
+
+Do not interpret:
+
+```text
+Implement the platform
+```
+
+as permission to rewrite the entire repository in one pass.
+
+Work according to the active roadmap phase and bounded milestone.
+
+---
+
+# 93. Phase 0 Instruction
+
+When implementation begins, start with:
+
+```text
+Phase 0 — Existing Foundation Alignment
+```
+
+Do not begin educational business services before the foundation review unless specifically instructed.
+
+---
+
+# 94. Phase 0 Scope
+
+Review:
+
+```text
+API Gateway
+Discovery Service
+Authentication Service
+Infrastructure
+PostgreSQL
+Kafka
+CI/CD
+OpenTelemetry
+Jaeger
+Linting
+Grype
+Dependency Review
+Playwright
+Chromium
+```
+
+---
+
+# 95. Phase 0 Required Outcome
+
+At the end of Phase 0, the project should know:
+
+```text
+What existing foundations are compatible?
+What requires modification?
+What has been regression tested?
+What risks remain?
+What is ready for Phase 1?
+```
+
+---
+
+# 96. First Phase 1 Goal
+
+The first new business vertical slice should prioritise:
+
+```text
+Learner
++
+Curriculum
++
+Library
+```
+
+and demonstrate an independent learner can:
+
+```text
+Authenticate
+ ↓
+Have Learner Profile
+ ↓
+Browse Subject
+ ↓
+Open Concept
+ ↓
+Discover Resource
+ ↓
+Read
+```
+
+without organisation membership.
+
+---
+
+# 97. Definition of Done
+
+A significant task is done only when applicable:
+
+```text
+Requirement implemented
+Code compiles
+Linting passes
+Unit tests pass
+Integration tests pass
+Security checks reviewed
+E2E tests pass where required
+Architecture invariants preserved
+Documentation updated
+Progress updated
+Risks/blockers updated
+```
+
+---
+
+# 98. Final Engineering Principle
+
+The project should preserve:
+
+```text
+Architecture
+     ↓
+Requirements
+     ↓
+Implementation
+     ↓
+Testing
+     ↓
+Evidence
+     ↓
+Progress Tracking
+```
+
+not:
+
+```text
+Agent writes code
+      ↓
+Architecture becomes whatever the code happened to become
+```
+
+---
+
+# 99. Final Agent Rule
+
+Before making a major implementation decision, ask:
+
+```text
+Does this preserve documented domain ownership?
+Does this preserve learner independence?
+Does this avoid duplicated capabilities?
+Does this preserve schema ownership?
+Does this preserve Kafka integration rules?
+Does this preserve security boundaries?
+Does this remain testable?
+Does this need to be documented?
+```
+
+If the answer to any of these is unclear, review the relevant architecture documentation before proceeding.
+
+---
+
+# 100. Final Principle
+
+> **Implement the documented platform incrementally, preserve domain authority, reuse existing foundations, test what you build, record meaningful changes, and leave the repository in a state that another competent developer or agent can understand and continue.**

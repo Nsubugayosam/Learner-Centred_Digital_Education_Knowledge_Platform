@@ -1,4 +1,5 @@
 target/
+*.class
 logs/
 *.log
 .idea/
@@ -6,4 +7,9 @@ logs/
 .mvn/wrapper/maven-wrapper.jar
 .vscode/
 .DS_Store
+Thumbs.db
 .env
+node_modules/
+.next/
+dist/
+build/
