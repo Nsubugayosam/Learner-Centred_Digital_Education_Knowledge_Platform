@@ -1,2 +1,0 @@
-# Learner-Centred_Digital_Education_Knowledge_Platform
-Learner-Centred Digital Education and Knowledge Platform
