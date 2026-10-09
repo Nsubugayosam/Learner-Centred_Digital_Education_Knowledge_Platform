@@ -17,7 +17,7 @@ import java.util.Map;
  * {@code ActuatorLoggersAuthorizationFilter}, each reading an {@code AUTHENTICATION_SERVICE_URL}
  * env var with a hardcoded fallback and calling it with a plain (non-load-balanced) client.
  *
- * <p>This is not a template for business services to copy: Home Cell's architecture requires
+ * <p>This is not a template for business services to copy: this platform's architecture requires
  * service-to-service communication to go through Kafka, not direct REST — the gateway's proxy
  * routes and this one identity-validation delegation are the only exceptions, and both exist
  * because the gateway itself isn't a "business service" in that sense, it's the platform's edge.

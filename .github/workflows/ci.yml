@@ -1,0 +1,119 @@
+name: CI
+
+# Verify and scan the Phase 0/1 services and the Phase 2 Learning backend.
+# Learning currently has isolated backend tests; the browser job verifies the Phase 1 stack.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  phase-01-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and check frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+          npm run typecheck
+          npm audit --omit=dev
+          npx playwright install --with-deps chromium
+      - name: Generate isolated ephemeral test credentials
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { randomBytes } from 'node:crypto';
+          import { writeFileSync } from 'node:fs';
+          const names = ['JWT_SECRET', 'POSTGRES_ADMIN_PASSWORD', 'AUTH_DB_PASSWORD', 'LEARNER_DB_PASSWORD', 'CURRICULUM_DB_PASSWORD', 'LIBRARY_DB_PASSWORD', 'LEARNING_DB_PASSWORD', 'OBJECT_STORAGE_ACCESS_KEY', 'OBJECT_STORAGE_SECRET_KEY'];
+          writeFileSync('.env', names.map(name => `${name}=${randomBytes(64).toString('hex')}`).join('\n'), { mode: 0o600 });
+          NODE
+      - name: Start real platform on fresh CI volumes
+        run: docker compose up -d --build --wait --wait-timeout 240
+      - name: Chromium independent-learner journeys
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_EXTERNAL_SERVER: "true"
+        run: npm run test:e2e
+      - name: Upload browser report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-01-browser-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore
+      - name: Stop CI stack
+        if: always()
+        run: docker compose down
+
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [discovery-service, authentication-service, api-gateway, learner-service, curriculum-service, library-service, learning-service]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # authentication-service's repository-level tests use Testcontainers (Postgres) and are
+      # skipped automatically if Docker isn't available (disabledWithoutDocker = true) — the
+      # ubuntu-latest runner ships Docker, so they run for real here, not skipped.
+      - name: Build and verify ${{ matrix.service }}
+        working-directory: ${{ matrix.service }}
+        run: mvn -B -ntp verify
+
+      - name: Dependency tree (${{ matrix.service }})
+        working-directory: ${{ matrix.service }}
+        run: mvn -B -ntp dependency:tree > target/dependency-tree.log
+
+      - name: Upload dependency tree (${{ matrix.service }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependencies-${{ matrix.service }}
+          path: ${{ matrix.service }}/target/dependency-tree.log
+
+      - name: Upload Checkstyle report (${{ matrix.service }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkstyle-${{ matrix.service }}
+          path: ${{ matrix.service }}/target/checkstyle-result.xml
+          if-no-files-found: ignore
+
+  # Builds each service's real Docker image and scans it with Grype (AGENTS.md §50-51). Report-only
+  # for now (continue-on-error): establishes the scan as a working, repeatable step; tightening to
+  # fail-the-build on critical CVEs is a deliberate follow-up once a baseline has been reviewed —
+  # see docs/project-management/03-risk-register.md RISK-012.
+  image-scan:
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [discovery-service, authentication-service, api-gateway, learner-service, curriculum-service, library-service, learning-service]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build ${{ matrix.service }} image
+        run: docker build -t ${{ matrix.service }}:ci ${{ matrix.service }}
+
+      # Grype runs as its own container, so it needs the host Docker socket mounted to resolve
+      # an image by name via the `docker` provider — confirmed necessary by hand against this
+      # exact setup locally (see docs/project-management/03-risk-register.md RISK-012).
+      - name: Grype scan (${{ matrix.service }})
+        continue-on-error: true
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:latest ${{ matrix.service }}:ci -o table

@@ -25,16 +25,21 @@ import com.nilechainlabs.authentication.repository.users_repository;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Seeds the platform's fixed RBAC vocabulary — the permission catalog (Document 8), the five
- * standing roles ({@code SUPER_ADMIN}, {@code ADMIN}, {@code CELL_COORDINATOR},
- * {@code CELL_LEADER}, {@code MEMBER}) with their permission assignments, and exactly two
- * super-admin accounts. Deliberately runs in EVERY profile, including prod — unlike
+ * Seeds the platform's fixed RBAC vocabulary — the baseline permission catalog, the three standing
+ * roles ({@code SUPER_ADMIN}, {@code ADMIN}, {@code USER}) with their permission assignments, and
+ * exactly two super-admin accounts. Deliberately runs in EVERY profile, including prod — unlike
  * {@link DemoDataInitializer}, which is gated {@code @Profile("!prod")}. Without this, a sealed
  * prod deployment boots with zero users and zero permission rows: nobody could ever log in to
  * create the first account, and no role could carry a real authority set even if one somehow
- * existed. These two admins are the platform's bootstrap floor — everything else (cells,
- * memberships, other staff) is created through the platform itself once someone can log in, not
- * seeded here.
+ * existed. These two admins are the platform's bootstrap floor — everything else (learner profiles,
+ * organisation memberships, other staff) is created through the platform itself once someone can
+ * log in, not seeded here.
+ *
+ * <p>Authentication Service owns {@code User}/{@code Credentials}/{@code Roles}/
+ * {@code Permissions} only (AGENTS.md §7) — it deliberately does not seed Learner, Organisation
+ * Membership, Teacher Relationship, or Coaching Relationship roles. Those are relationships owned
+ * by future services (Learner, Organisation), not standing Authentication roles (AGENTS.md §86:
+ * Role ≠ Relationship).
  *
  * <p>Credentials: {@code application.yml} gives dev-safe defaults. {@code application-prod.yml}
  * removes those defaults entirely, so a prod boot fails loudly if
@@ -51,9 +56,7 @@ public class SuperAdminBootstrapInitializer implements ApplicationRunner {
 
     private static final String ROLE_SUPER_ADMIN = "SUPER_ADMIN";
     private static final String ROLE_ADMIN = "ADMIN";
-    private static final String ROLE_CELL_COORDINATOR = "CELL_COORDINATOR";
-    private static final String ROLE_CELL_LEADER = "CELL_LEADER";
-    private static final String ROLE_MEMBER = "MEMBER";
+    private static final String ROLE_USER = "USER";
 
     private final permissions_repository permissionsRepository;
     private final roles_repository rolesRepository;
@@ -98,10 +101,6 @@ public class SuperAdminBootstrapInitializer implements ApplicationRunner {
         roles superAdmin = seedRoleWithPermissions(ROLE_SUPER_ADMIN,
                 "Super administrator — every permission on the platform", allPermissionKeys());
         seedRoleWithPermissions(ROLE_ADMIN, "Platform administrator", Set.of(
-                "CELL:VIEW", "CELL:CREATE", "CELL:UPDATE", "CELL:DELETE", "CELL:ACTIVATE",
-                "CELL:DEACTIVATE", "CELL:MANAGE_MEMBERS",
-                "MEMBERSHIP:REQUEST", "MEMBERSHIP:VIEW", "MEMBERSHIP:VIEW_OWN", "MEMBERSHIP:APPROVE",
-                "MEMBERSHIP:REJECT", "MEMBERSHIP:TRANSFER",
                 "USER:VIEW", "USER:CREATE", "USER:UPDATE", "USER:DEACTIVATE", "USER:MANAGE",
                 "ROLE:VIEW", "ROLE:CREATE", "ROLE:UPDATE", "ROLE:ASSIGN",
                 "PERMISSION:VIEW",
@@ -110,20 +109,11 @@ public class SuperAdminBootstrapInitializer implements ApplicationRunner {
                 "AUDIT:VIEW",
                 "SYSTEM_CONFIG:VIEW",
                 "PERMISSION:EXPORT", "ROLE:EXPORT", "USER:EXPORT"));
-        seedRoleWithPermissions(ROLE_CELL_COORDINATOR, "Coordinates multiple cells in a region", Set.of(
-                "CELL:VIEW", "CELL:CREATE", "CELL:UPDATE", "CELL:ACTIVATE", "CELL:DEACTIVATE",
-                "CELL:MANAGE_MEMBERS",
-                "MEMBERSHIP:VIEW", "MEMBERSHIP:APPROVE", "MEMBERSHIP:REJECT", "MEMBERSHIP:TRANSFER",
-                "USER:VIEW",
-                "PROFILE:VIEW_OWN", "PROFILE:UPDATE_OWN",
-                "NOTIFICATION:VIEW_OWN"));
-        seedRoleWithPermissions(ROLE_CELL_LEADER, "Leads a single cell and its membership", Set.of(
-                "CELL:VIEW", "CELL:MANAGE_MEMBERS",
-                "MEMBERSHIP:VIEW", "MEMBERSHIP:APPROVE", "MEMBERSHIP:REJECT",
-                "PROFILE:VIEW_OWN", "PROFILE:UPDATE_OWN",
-                "NOTIFICATION:VIEW_OWN"));
-        seedRoleWithPermissions(ROLE_MEMBER, "A regular cell member", Set.of(
-                "MEMBERSHIP:REQUEST", "MEMBERSHIP:VIEW_OWN",
+        // Baseline authenticated-user role — self-service only. Deliberately not named/scoped as
+        // "LEARNER": Authentication owns User/Credentials/Roles/Permissions, not Learner Profile
+        // (AGENTS.md §7-8). A future Learner Service assigns/derives learner-specific context
+        // separately; this role must not become a substitute for it.
+        seedRoleWithPermissions(ROLE_USER, "Baseline authenticated user — self-service only", Set.of(
                 "PROFILE:VIEW_OWN", "PROFILE:UPDATE_OWN",
                 "NOTIFICATION:VIEW_OWN"));
 
@@ -133,24 +123,12 @@ public class SuperAdminBootstrapInitializer implements ApplicationRunner {
     }
 
     // ── PERMISSIONS ──────────────────────────────────────────────────────────
-    // Home Cell's RBAC vocabulary per Document 8: users, roles, permissions, and the church cell/
-    // membership domain — nothing left over from the bancassurance catalog this replaced.
+    // Platform-level RBAC vocabulary: users, roles, permissions, and account self-service only.
+    // Domain-specific permissions (learner, organisation, curriculum, ...) are owned and seeded by
+    // their respective future services, not by Authentication Service.
 
     private void seedPermissions() {
         String[][] allPermissions = {
-            {"CELL", "VIEW", "View cells"},
-            {"CELL", "CREATE", "Create new cells"},
-            {"CELL", "UPDATE", "Update cell details"},
-            {"CELL", "DELETE", "Delete a cell"},
-            {"CELL", "ACTIVATE", "Activate a cell"},
-            {"CELL", "DEACTIVATE", "Deactivate a cell"},
-            {"CELL", "MANAGE_MEMBERS", "Add or remove members from a cell"},
-            {"MEMBERSHIP", "REQUEST", "Request to join a cell"},
-            {"MEMBERSHIP", "VIEW", "View membership requests and records"},
-            {"MEMBERSHIP", "VIEW_OWN", "View one's own membership status"},
-            {"MEMBERSHIP", "APPROVE", "Approve a membership request"},
-            {"MEMBERSHIP", "REJECT", "Reject a membership request"},
-            {"MEMBERSHIP", "TRANSFER", "Transfer a member between cells"},
             {"USER", "VIEW", "View users"},
             {"USER", "CREATE", "Create new users"},
             {"USER", "UPDATE", "Update users"},

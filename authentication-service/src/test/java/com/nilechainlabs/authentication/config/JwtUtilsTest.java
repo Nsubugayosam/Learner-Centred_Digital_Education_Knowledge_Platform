@@ -70,9 +70,9 @@ class JwtUtilsTest {
     @Test
     void extractsAuthorities() {
         String token = jwtUtils.generateToken("u@example.com", UUID.randomUUID(), "u",
-                List.of("CELL:VIEW", "MEMBERSHIP:APPROVE"));
+                List.of("USER:VIEW", "ROLE:ASSIGN"));
         assertThat(jwtUtils.getAuthoritiesFromJwtToken(token))
-                .containsExactly("CELL:VIEW", "MEMBERSHIP:APPROVE");
+                .containsExactly("USER:VIEW", "ROLE:ASSIGN");
     }
 
     @Test
@@ -84,9 +84,9 @@ class JwtUtilsTest {
     @Test
     void extractsRoles() {
         String token = jwtUtils.generateToken("u@example.com", UUID.randomUUID(), "u",
-                List.of("CELL:VIEW"), List.of("CELL_LEADER", "MEMBER"));
-        assertThat(jwtUtils.getRolesFromJwtToken(token)).containsExactly("CELL_LEADER", "MEMBER");
-        assertThat(jwtUtils.getRoleFromJwtToken(token)).isEqualTo("CELL_LEADER");
+                List.of("USER:VIEW"), List.of("ADMIN", "USER"));
+        assertThat(jwtUtils.getRolesFromJwtToken(token)).containsExactly("ADMIN", "USER");
+        assertThat(jwtUtils.getRoleFromJwtToken(token)).isEqualTo("ADMIN");
     }
 
     @Test

@@ -1,0 +1,10 @@
+export type Profile = { id: string; userId: string; status: string; preferredLanguage: string; educationLevelReference?: string };
+export type Preferences = { textSize: string; theme: string; assistance: string };
+export type Subject = { id: string; name: string; code: string };
+export type Concept = { id: string; name: string; description: string; subjectId: string; parentConceptId?: string };
+export type LearningResource = { id: string; title: string; description: string; resourceType: string; author?: string; publisher?: string };
+export type DocumentContent = { resourceId: string; version: number; paragraphs: string[] };
+export type ReadingState = { resourceId: string; position?: string; percentageComplete: number };
+export type Bookmark = { id: string; resourceId: string; position: string; note?: string };
+export type Highlight = { id: string; resourceId: string; fileVersion: number; paragraphIndex: number; startOffset: number; endOffset: number };
+export type Annotation = { id: string; resourceId: string; fileVersion: number; paragraphIndex: number; content: string };

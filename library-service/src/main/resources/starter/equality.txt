@@ -1,0 +1,15 @@
+Equality and balance
+
+The equals sign means that the expressions on its two sides have the same value. It does not mean that an answer must always appear on the right. For example, 8 = 5 + 3 is as valid as 5 + 3 = 8.
+
+Preserving equality
+
+If two amounts are equal, adding the same number to each amount keeps them equal. Subtracting the same number also keeps them equal. Multiplying both sides by the same nonzero number, or dividing by that number, preserves the set of solutions.
+
+Try an example
+
+Start with 6 = 6. Add 2 to both sides: 8 = 8. Now start again and add 2 only to the left: 8 = 6 is false. This explains why operations on equations must be balanced.
+
+Looking ahead
+
+The balance principle is a prerequisite for solving linear equations. After reading, explain the rule without copying a sentence. A saved reading position records where you stopped; it does not certify mastery.

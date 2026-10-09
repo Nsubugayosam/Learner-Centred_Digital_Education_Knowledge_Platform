@@ -1,0 +1,22 @@
+# Activate with SPRING_PROFILES_ACTIVE=prod — same fail-fast pattern as the other services:
+# removes dev-only defaults so a prod boot fails loudly instead of silently using them.
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: ${JWT_SECRET}
+  jpa:
+    show-sql: ${JPA_SHOW_SQL:false}
+  datasource:
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:10}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 30000
+
+logging:
+  level:
+    com.nilechainlabs: ${APP_LOG_LEVEL:INFO}

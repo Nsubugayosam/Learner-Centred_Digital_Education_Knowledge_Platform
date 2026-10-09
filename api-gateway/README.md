@@ -1,7 +1,7 @@
 # api-gateway
 
-Home Cell's single external entry point (Spring Cloud Gateway). The frontend never talks to
-internal services directly — every request comes through here. Per Home Cell's backend
+The platform's single external entry point (Spring Cloud Gateway). The frontend never talks to
+internal services directly — every request comes through here. Per this platform's backend
 architecture, this service owns only infrastructure concerns (routing, CORS, rate limiting, request
 filtering, correlation IDs, gateway-level security) and must never contain business logic or be the
 sole authorization layer — each business service independently re-checks authorization on every
@@ -40,12 +40,15 @@ src/main/java/com/nilechainlabs/apigateway/
 
 ## Route table
 
-Only `authentication-service` is deployed today (`/api/v1/auth/**`, `/api/v1/users/**`,
-`/api/v1/roles/**`, `/api/v1/permissions/**`). `notification-service` routes
-(`/api/v1/notifications/**`, including the SSE stream) are declared ahead of that service existing,
-since the SSE ticket infrastructure is already wired to it. See `GatewayConfig`'s class javadoc for
-the pattern to follow when adding `cell-service`, `membership-service`, `matching-service`, and
-`audit-service` routes as those are built.
+Authentication owns `/api/v1/auth/**`, users, roles and permissions. Phase 1 adds Learner,
+Curriculum and Library routes; personal reader/content routes require authentication while
+published catalogue metadata is public. Phase 2 adds authenticated `/api/v1/learning/**` routing
+to `LEARNING-SERVICE` through the same rate limit, logging and circuit-breaker filters. Learning
+independently validates bearer tokens and owns goal authorization. Default retries apply only to
+GET, so creating a goal is not automatically retried by Gateway.
+
+Notification routes (including SSE) remain declared ahead of that service's deployment. Eureka
+discovery-created routes remain disabled; registering a service does not expose it automatically.
 
 ## Configuration
 

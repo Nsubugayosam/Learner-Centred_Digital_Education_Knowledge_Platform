@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * refuses to serve it.
  *
  * <p>Checks a subset, not equality: the manifest is shared platform-wide and will grow to include
- * other services' topics (Cell, Membership, Matching, ...) without this service's own test needing
+ * other services' topics (Learner, Curriculum, Library, ...) without this service's own test needing
  * to change.
  */
 class KafkaTopicManifestConsistencyTest {

@@ -167,7 +167,7 @@ public class AuthService {
         log.info("Generated OTP for user [{}]", email);
 
         // Publish to Kafka — fire-and-forget. Login no longer fails if notification-service is down.
-        // notification-service consumes church.notification.events and dispatches the email with retry.
+        // notification-service consumes education.notification.events and dispatches the email with retry.
         publishOtpEvent(user.getId(), user.getUsername(), email, otp, "OtpSentEvent");
 
         return new OtpRequestResult("OTP sent to registered email", sessionId, otpExpirySeconds);

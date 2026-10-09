@@ -1,8 +1,8 @@
 # discovery-service
 
-Home Cell's service registry. Wraps Netflix Eureka Server so the other backend services
-(`api-gateway`, `authentication-service`, and — once built — `cell-service`, `membership-service`,
-`matching-service`, `notification-service`, `audit-service`) can register themselves and be found by
+The platform's service registry. Wraps Netflix Eureka Server so the other backend services
+(`api-gateway`, `authentication-service`, and — once built — `learner-service`, `curriculum-service`,
+`library-service`, `notification-service`, `audit-service`) can register themselves and be found by
 logical name (`lb://SERVICE-NAME`) instead of static host lists.
 
 ## Responsibilities
@@ -12,7 +12,7 @@ logical name (`lb://SERVICE-NAME`) instead of static host lists.
 - Exposes registry health via Spring Boot Actuator.
 
 This service owns no database, no Kafka topics, and no business logic — it is pure infrastructure.
-Per Home Cell's backend architecture, Eureka exists only to support `api-gateway` routing; services
+Per this platform's backend architecture, Eureka exists only to support `api-gateway` routing; services
 must not use it to make direct REST calls to one another (that's what Kafka is for).
 
 ## Project structure

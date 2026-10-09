@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Seeds a handful of demo Home Cell users, one per non-super-admin role, so a freshly booted dev
+ * Seeds a handful of demo users, one per non-super-admin role, so a freshly booted dev
  * environment has something to log in as beyond the two {@link SuperAdminBootstrapInitializer}
  * accounts. Gated {@code @Profile("!prod")} + {@code app.seed-demo-data} (default true) — never
  * runs against a real deployment. {@code SuperAdminBootstrapInitializer} runs first
@@ -41,9 +41,7 @@ public class DemoDataInitializer implements ApplicationRunner {
 
     private static final List<DemoUser> DEMO_USERS = List.of(
             new DemoUser("ADMIN", "demo.admin", "demo.admin@example.com", "Demo", "Admin"),
-            new DemoUser("CELL_COORDINATOR", "demo.coordinator", "demo.coordinator@example.com", "Demo", "Coordinator"),
-            new DemoUser("CELL_LEADER", "demo.leader", "demo.leader@example.com", "Demo", "Leader"),
-            new DemoUser("MEMBER", "demo.member", "demo.member@example.com", "Demo", "Member")
+            new DemoUser("USER", "demo.user", "demo.user@example.com", "Demo", "User")
     );
 
     private final users_repository userRepository;

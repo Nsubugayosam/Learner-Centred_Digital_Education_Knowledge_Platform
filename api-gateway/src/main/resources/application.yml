@@ -14,25 +14,22 @@ spring:
 
   cloud:
     gateway:
-      discovery:
-        # With this on, Spring Cloud Gateway auto-creates an unfiltered route to EVERY service
-        # registered in Eureka at /{serviceId}/** — including internal-only services — that
-        # carries none of the explicit filters (auth, circuit breaker, retry) configured on the
-        # hand-written routes in GatewayConfig. That is a parallel bypass of every control those
-        # routes add. Every route the frontend and services actually use is already declared
-        # explicitly in GatewayConfig, so the locator has no legitimate traffic depending on it.
-        locator:
-          enabled: false
+      server:
+        webflux:
+          discovery:
+            # Keep discovery-created routes disabled; only explicit filtered routes are public.
+            locator:
+              enabled: false
 
-      default-filters:
-        - name: Retry
-          args:
-            retries: 3
-            methods: GET
-            statuses: BAD_GATEWAY, SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT
-            backoff:
-              firstBackoff: 100ms
-              maxBackoff: 1000ms
+          default-filters:
+            - name: Retry
+              args:
+                retries: 3
+                methods: GET
+                statuses: BAD_GATEWAY, SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT
+                backoff:
+                  firstBackoff: 100ms
+                  maxBackoff: 1000ms
 
   security:
     oauth2:
@@ -60,6 +57,14 @@ resilience4j:
       authPublicCB:
         baseConfig: authPublic
       authCB:
+        baseConfig: default
+      learnerCB:
+        baseConfig: default
+      curriculumCB:
+        baseConfig: default
+      libraryCB:
+        baseConfig: default
+      learningCB:
         baseConfig: default
       notificationCB:
         baseConfig: default
@@ -90,6 +95,12 @@ management:
     metrics:
       export:
         enabled: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://jaeger:4318/v1/traces}
 
 logging:
   pattern:
@@ -100,13 +111,12 @@ springdoc:
     urls:
       - name: authentication-service
         url: /api/v1/auth/v3/api-docs
-      # Not built yet — add once each service exists and exposes its own /v3/api-docs.
-      # - name: cell-service
-      #   url: /api/v1/cells/v3/api-docs
-      # - name: membership-service
-      #   url: /api/v1/memberships/v3/api-docs
-      # - name: matching-service
-      #   url: /api/v1/matching/v3/api-docs
+      - name: learner-service
+        url: /api/v1/learners/v3/api-docs
+      - name: curriculum-service
+        url: /api/v1/curriculum/v3/api-docs
+      - name: library-service
+        url: /api/v1/library/v3/api-docs
       # - name: notification-service
       #   url: /api/v1/notifications/v3/api-docs
       # - name: audit-service

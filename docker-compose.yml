@@ -1,12 +1,48 @@
 services:
+  frontend:
+    build: ./frontend
+    container_name: education-platform-frontend
+    environment:
+      GATEWAY_URL: http://api-gateway:8080
+      PUBLIC_ORIGIN: http://127.0.0.1:3000
+      # Local Compose uses HTTP. HTTPS deployments must use secure cookies.
+      SESSION_COOKIE_SECURE: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  object-storage:
+    image: chrislusf/seaweedfs@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    container_name: education-platform-object-storage
+    command: ["mini", "-dir=/data", "-ip=object-storage"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${OBJECT_STORAGE_ACCESS_KEY:?Set OBJECT_STORAGE_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${OBJECT_STORAGE_SECRET_KEY:?Set OBJECT_STORAGE_SECRET_KEY in .env}
+      S3_BUCKET: education-library
+    volumes:
+      - object-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9333/cluster/status > /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
   postgres:
     image: postgres:16-alpine
-    container_name: homecell-postgres
+    container_name: education-platform-postgres
     environment:
-      POSTGRES_DB: church_cell_db
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: education_platform_db
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${EDUCATION_POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -21,7 +57,7 @@ services:
   # pattern as kafka-init.
   kafka-data-init:
     image: apache/kafka:3.8.0
-    container_name: homecell-kafka-data-init
+    container_name: education-platform-kafka-data-init
     user: "0:0"
     volumes:
       - kafka-data:/tmp/kafka-logs
@@ -31,7 +67,7 @@ services:
   # Single-node KRaft-mode broker — dev/compose only, not a production topology.
   kafka:
     image: apache/kafka:3.8.0
-    container_name: homecell-kafka
+    container_name: education-platform-kafka
     depends_on:
       kafka-data-init:
         condition: service_completed_successfully
@@ -74,7 +110,7 @@ services:
   # change to any service.
   kafka-init:
     image: apache/kafka:3.8.0
-    container_name: homecell-kafka-init
+    container_name: education-platform-kafka-init
     depends_on:
       kafka:
         condition: service_healthy
@@ -87,13 +123,28 @@ services:
     entrypoint: ["/bin/sh", "/init-topics.sh"]
     restart: "no"
 
+  # All-in-one Jaeger with native OTLP ingestion (1.35+) — dev/compose only. Gateway, Authentication
+  # and Discovery export traces here via OTLP/HTTP (see each service's management.otlp.tracing.endpoint).
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    container_name: education-platform-jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686" # Jaeger UI
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+
   discovery-service:
     build: ./discovery-service
-    container_name: homecell-discovery
+    container_name: education-platform-discovery
     environment:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
     ports:
       - "8761:8761"
+    depends_on:
+      jaeger:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 10s
@@ -101,29 +152,75 @@ services:
       retries: 10
       start_period: 20s
 
+  # One-shot migration step uses the existing Authentication artifact and immutable Flyway SQL.
+  # Legacy identity V1 creates a schema and therefore needs the infrastructure administrator.
+  # Administrator credentials belong only to these provisioning steps, never runtime services.
+  authentication-database-migrations:
+    image: learner-centred_digital_education_knowledge_platform-authentication-service:latest
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: education_platform_db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
+    entrypoint: ["java", "-Dloader.main=com.nilechainlabs.authentication.config.AuthenticationDatabaseMigrationMain",
+                 "-cp", "/app/app.jar", "org.springframework.boot.loader.launch.PropertiesLauncher"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  postgres-permissions-init:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: education_platform_db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD must be set in .env}
+      LEARNER_DB_PASSWORD: ${LEARNER_DB_PASSWORD:?LEARNER_DB_PASSWORD must be set in .env}
+      CURRICULUM_DB_PASSWORD: ${CURRICULUM_DB_PASSWORD:?CURRICULUM_DB_PASSWORD must be set in .env}
+      LIBRARY_DB_PASSWORD: ${LIBRARY_DB_PASSWORD:?LIBRARY_DB_PASSWORD must be set in .env}
+      LEARNING_DB_PASSWORD: ${LEARNING_DB_PASSWORD:?LEARNING_DB_PASSWORD must be set in .env}
+    volumes:
+      - ./infra/postgres:/database-permissions:ro
+    entrypoint: ["/bin/sh", "/database-permissions/provision-service-users.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      authentication-database-migrations:
+        condition: service_completed_successfully
+    restart: "no"
+
   authentication-service:
     build: ./authentication-service
-    container_name: homecell-auth
+    image: learner-centred_digital_education_knowledge_platform-authentication-service:latest
+    container_name: education-platform-auth
     environment:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: church_cell_db
-      DB_USER: postgres
-      DB_PASS: postgres
+      DB_NAME: education_platform_db
+      DB_USER: authentication_service_db_user
+      DB_PASS: ${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD must be set in .env}
       KAFKA_BROKERS: kafka:9092
       EUREKA_URL: http://discovery-service:8761/eureka/
     ports:
-      - "8081:8081"
+      - "127.0.0.1:${EDUCATION_AUTH_PORT:-8081}:8081"
     depends_on:
       postgres:
         condition: service_healthy
+      postgres-permissions-init:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
       discovery-service:
         condition: service_healthy
+      jaeger:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 10s
@@ -131,19 +228,170 @@ services:
       retries: 15
       start_period: 40s
 
+  learner-service:
+    build: ./learner-service
+    container_name: education-platform-learner
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: education_platform_db
+      DB_USER: learner_service_db_user
+      DB_PASS: ${LEARNER_DB_PASSWORD:?LEARNER_DB_PASSWORD must be set in .env}
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    ports:
+      - "127.0.0.1:${EDUCATION_LEARNER_PORT:-8082}:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-permissions-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  curriculum-service:
+    build: ./curriculum-service
+    container_name: education-platform-curriculum
+    environment:
+      SEED_STARTER_CATALOGUE: "true"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: education_platform_db
+      DB_USER: curriculum_service_db_user
+      DB_PASS: ${CURRICULUM_DB_PASSWORD:?CURRICULUM_DB_PASSWORD must be set in .env}
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    ports:
+      - "127.0.0.1:${EDUCATION_CURRICULUM_PORT:-8083}:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-permissions-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  library-service:
+    build: ./library-service
+    container_name: education-platform-library
+    environment:
+      SEED_STARTER_CATALOGUE: "true"
+      OBJECT_STORAGE_ENDPOINT: http://object-storage:8333
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:?Set OBJECT_STORAGE_ACCESS_KEY in .env}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:?Set OBJECT_STORAGE_SECRET_KEY in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: education_platform_db
+      DB_USER: library_service_db_user
+      DB_PASS: ${LIBRARY_DB_PASSWORD:?LIBRARY_DB_PASSWORD must be set in .env}
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    ports:
+      - "127.0.0.1:${EDUCATION_LIBRARY_PORT:-8084}:8084"
+    depends_on:
+      object-storage:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      postgres-permissions-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  learning-service:
+    build: ./learning-service
+    container_name: education-platform-learning
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: education_platform_db
+      DB_USER: learning_service_db_user
+      DB_PASS: ${LEARNING_DB_PASSWORD:?LEARNING_DB_PASSWORD must be set in .env}
+      KAFKA_BROKERS: kafka:9092
+      EUREKA_URL: http://discovery-service:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      postgres-permissions-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      discovery-service:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
   api-gateway:
     build: ./api-gateway
-    container_name: homecell-gateway
+    container_name: education-platform-gateway
     environment:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set — see .env.example}
       EUREKA_URL: http://discovery-service:8761/eureka/
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${EDUCATION_GATEWAY_PORT:-8080}:8080"
     depends_on:
       discovery-service:
         condition: service_healthy
       authentication-service:
         condition: service_healthy
+      learner-service:
+        condition: service_healthy
+      curriculum-service:
+        condition: service_healthy
+      library-service:
+        condition: service_healthy
+      learning-service:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 10s
@@ -152,5 +400,6 @@ services:
       start_period: 20s
 
 volumes:
+  object-data:
   postgres-data:
   kafka-data:

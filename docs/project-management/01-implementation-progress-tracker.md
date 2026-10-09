@@ -9,6 +9,16 @@
 **Applies To:** Human Developers, AI Coding Agents, Technical Leads, Architects, QA Engineers, DevOps/Infrastructure Engineers  
 **Related Documents:** Implementation Roadmap, Requirements Traceability Matrix, Testing & QA Strategy, Architecture Documents 01–18
 
+**Last Updated:** 2026-10-09
+**Updated By:** Phase 2 independent goal integration and verification (CHG-015)
+
+> **Current Phase:** Phase 2 - Learning + Practice + Revision (IN_PROGRESS; independent goals VERIFIED)
+> **Current Milestone:** Phase 1 remains VERIFIED. Phase 2 independent goals now run through the existing frontend, Gateway and internal Learning Service. Four desktop and four mobile Chromium tests passed, including real OTP, private goal persistence, two-learner isolation, Phase 1 regression and Jaeger HTTP/Kafka traces. All five runtime database principals passed schema-isolation probes. Controlled outbox recovery closed three historical profile gaps; 42 of 42 learner projections matched at verification. See CHG-015 and the Phase 2 note for scope and security limitations.
+> **Overall Status:** IN_PROGRESS
+> **Primary Next Action:** Implement independent learning activities/sessions in the existing Learning Service, followed by concept practice, educational feedback, durable completion events and basic revision. Phase 2 is not complete. Existing RISK-012/018/020 remain open maintenance/deployment limitations; no owner decision blocks the documented next task. Hosted CI and email delivery remain unverified. No commits were created.
+
+> **Handover reconciliation (2026-10-06):** The Phase 0 VERIFIED label and earlier Phase 1 verification logs are historical records, not a new whole-platform verification claim. Reader-state/bookmark code exists despite stale NOT_STARTED rows below; their current status is corrected here. See the active phase note and RISK-015/RISK-016 for source/documentation conflicts. GitHub-hosted CI has not run, Checkstyle is report-only, and the requirements matrix has not previously tracked per-requirement implementation status.
+
 ---
 
 # 1. Purpose
@@ -272,13 +282,13 @@ Work has intentionally been postponed.
 
 # 10. Main Implementation Phase Tracker
 
-Initial tracker:
+Current tracker (2026-10-09):
 
 | Phase | Capability | Status |
 |---|---|---|
-| Phase 0 | Existing Foundation Alignment | PLANNED |
-| Phase 1 | Learner + Curriculum + Library | NOT_STARTED |
-| Phase 2 | Learning + Practice + Revision | NOT_STARTED |
+| Phase 0 | Existing Foundation Alignment | VERIFIED |
+| Phase 1 | Learner + Curriculum + Library | VERIFIED (CHG-013) |
+| Phase 2 | Learning + Practice + Revision | IN_PROGRESS |
 | Phase 3 | Assessment | NOT_STARTED |
 | Phase 4 | Learner Progress & Evidence | NOT_STARTED |
 | Phase 5 | AI & RAG | NOT_STARTED |
@@ -317,20 +327,20 @@ PLANNED
 
 | Item | Status | Notes |
 |---|---|---|
-| Review existing API Gateway | PLANNED | Verify platform route model |
-| Review Discovery Service | PLANNED | Reuse Eureka |
-| Review Authentication Service | PLANNED | Add education-specific roles/permissions |
-| Review infrastructure baseline | PLANNED | Reuse compatible infrastructure |
-| Validate PostgreSQL strategy | PLANNED | One DB, schema per service |
-| Validate Kafka setup | PLANNED | Event-driven integration |
-| Configure OpenTelemetry | PLANNED | Distributed telemetry |
-| Configure Jaeger | PLANNED | Trace visualisation |
-| Configure linting | PLANNED | All codebases |
-| Configure Grype scanning | PLANNED | Images/dependencies |
-| Define NVD/CVE investigation process | PLANNED | Vulnerability review |
-| Verify Maven dependency analysis | PLANNED | Java dependency investigation |
-| Establish Playwright | PLANNED | Browser testing |
-| Establish Chromium test runtime | PLANNED | Initial Playwright browser |
+| Review existing API Gateway | VERIFIED | Reactive gateway, JWT resource server, rate limiting, circuit breaker present and test-verified; full `/api/v1/**` route inventory deferred to Phase 1+ |
+| Review Discovery Service | VERIFIED | Eureka server reusable as-is; all tests pass |
+| Review Authentication Service | VERIFIED | Data model reusable; role/permission catalog aligned to generic platform baseline (CHG-001); 44/44 tests pass |
+| Review infrastructure baseline | VERIFIED | Docker Compose stack confirmed starts all 6 containers healthy, renamed to platform naming (CHG-001) |
+| Validate PostgreSQL strategy | IMPLEMENTED | Single DB confirmed as `education_platform_db` (verified via `\l` inside the running container); only `authentication-service` owns a schema today — multi-schema validation deferred until a second service exists (Phase 1) |
+| Validate Kafka setup | VERIFIED | Topic-manifest-driven provisioning confirmed working; topics confirmed renamed to `education.identity.events`/`education.notification.events` via `kafka-topics --list` inside the running container |
+| Configure OpenTelemetry | VERIFIED | All 3 services migrated to `micrometer-tracing-bridge-otel` + OTLP exporter (CHG-002); confirmed generating spans at runtime |
+| Configure Jaeger | VERIFIED | Added to `docker-compose.yml`; confirmed receiving real cross-service traces (`api-gateway` → `authentication-service` in one trace ID) via Jaeger's own API |
+| Configure linting | IMPLEMENTED | Checkstyle (Google ruleset, report-only) added to all 3 `pom.xml`; real violation counts recorded (58/821/3094) — see RISK-012 |
+| Configure Grype scanning | VERIFIED | Real scans run against all 3 built images; one Critical actively-exploited CVE (tomcat-embed-core, CISA KEV) found and fixed (CHG-003) |
+| Define NVD/CVE investigation process | IMPLEMENTED | Process documented in `docs/project-management/03-risk-register.md` |
+| Verify Maven dependency analysis | VERIFIED | `mvn dependency:tree` run successfully for authentication-service; confirms OTel deps resolve via the Spring Boot BOM |
+| Establish Playwright | VERIFIED in CHG-013 | Real Phase 1 desktop/mobile journeys, no mocked domain APIs |
+| Establish Chromium test runtime | VERIFIED in CHG-013 | Chromium installed and both viewport projects passed |
 
 ---
 
@@ -360,10 +370,10 @@ only when:
 
 # 14. Phase 1 — Learner + Curriculum + Library
 
-Status initially:
+Status:
 
 ```text
-NOT_STARTED
+VERIFIED (2026-10-08; CHG-013 and 07-phase-01-readiness-checklist.md)
 ```
 
 Required capabilities:
@@ -380,26 +390,28 @@ plus frontend work.
 
 # 15. Phase 1 Work Items
 
+Current evidence: CHG-013, the Phase 1 phase note and [readiness checklist](07-phase-01-readiness-checklist.md).
+
 | Item | Status |
 |---|---|
-| Learner Profile | NOT_STARTED |
-| Learner Preferences | NOT_STARTED |
-| Learner Status | NOT_STARTED |
-| Curriculum Framework | NOT_STARTED |
-| Subject | NOT_STARTED |
-| Topic | NOT_STARTED |
-| Concept | NOT_STARTED |
-| Learning Outcome | NOT_STARTED |
-| Concept Relationships | NOT_STARTED |
-| Resource Catalogue | NOT_STARTED |
-| Resource Mapping | NOT_STARTED |
-| Object Storage Integration | NOT_STARTED |
-| Digital Reader | NOT_STARTED |
-| Reading Position | NOT_STARTED |
-| Bookmarks | NOT_STARTED |
-| Highlights | NOT_STARTED |
-| Annotations | NOT_STARTED |
-| Learner frontend foundation | NOT_STARTED |
+| Learner Profile | VERIFIED: real OTP signup/login and self-service profile without organisation membership |
+| Learner Preferences | VERIFIED: own-schema defaults/update/validation, browser persistence and reader appearance/text size |
+| Learner Status | VERIFIED for initial ACTIVE state and persisted lifecycle field; administrative transitions are not exposed |
+| Curriculum Framework | VERIFIED: published framework/version/authority and education levels |
+| Subject | VERIFIED: published browse and framework/level grouping |
+| Topic | VERIFIED: parentless concept in the existing hierarchy |
+| Concept | VERIFIED: published hierarchy and direct retrieval |
+| Learning Outcome | VERIFIED: published outcome shown with its concept |
+| Concept Relationships | VERIFIED: prerequisite relationship between published concepts |
+| Resource Catalogue | VERIFIED: title/type/author search, empty results and published metadata |
+| Resource Mapping | VERIFIED: logical subject/topic/concept/outcome filters; no cross-schema joins or foreign keys |
+| Object Storage Integration | VERIFIED: private S3, actual text retrieval, checksum and repeated upload/read interoperability |
+| Digital Reader | VERIFIED: real content, paragraph navigation, desktop/mobile Chromium |
+| Reading Position | VERIFIED: saved position survives sign-out and fresh OTP sign-in |
+| Bookmarks | VERIFIED: browser create/jump/remove and authenticated ownership |
+| Highlights | VERIFIED: versioned selection, persistence/removal and cross-learner denial |
+| Annotations | VERIFIED: private note create/edit/persist/remove and cross-learner denial |
+| Learner frontend foundation | VERIFIED: Next.js build/lint/typecheck; real Gateway APIs; four desktop/mobile browser tests |
 
 ---
 
@@ -439,10 +451,10 @@ for this test.
 
 # 17. Phase 2 — Learning + Practice + Revision
 
-Initial:
+Status:
 
 ```text
-NOT_STARTED
+IN_PROGRESS (2026-10-08; automatic progression after Phase 1 verification)
 ```
 
 Capabilities:
@@ -1455,13 +1467,13 @@ Initial structure:
 
 | Service | Type | Status |
 |---|---|---|
-| API Gateway | Existing reusable | REVIEW_REQUIRED |
-| Discovery Service | Existing reusable | REVIEW_REQUIRED |
-| Authentication Service | Existing reusable | REVIEW_REQUIRED |
-| Learner Service | New | NOT_STARTED |
+| API Gateway | Existing reusable | ALIGNED (route inventory pending Phase 1+; OTel tracing added — CHG-002) |
+| Discovery Service | Existing reusable | ALIGNED (OTel tracing added — CHG-002) |
+| Authentication Service | Existing reusable | ALIGNED (role/permission catalog + naming aligned — CHG-001; OTel tracing added — CHG-002) |
+| Learner Service | New | IN_PROGRESS (self-service Learner Profile VERIFIED end-to-end; Preferences not yet built) |
 | Organisation Service | New | NOT_STARTED |
-| Curriculum Service | New | NOT_STARTED |
-| Library Service | New | NOT_STARTED |
+| Curriculum Service | New | IN_PROGRESS (read-only Subject/Concept browsing VERIFIED end-to-end; CurriculumFramework/LearningOutcome/ConceptRelationship/authoring not yet built) |
+| Library Service | New | IN_PROGRESS (read-only Resource discovery-by-concept VERIFIED end-to-end; Book/Edition/ReaderState/Bookmark/content-delivery not yet built) |
 | Learning Service | New | NOT_STARTED |
 | Assessment Service | New | NOT_STARTED |
 | Learner Progress Service | New | NOT_STARTED |
@@ -1571,14 +1583,14 @@ Initial:
 
 | Tool | Status |
 |---|---|
-| Linting | PLANNED |
-| Playwright | PLANNED |
-| Chromium | PLANNED |
-| Grype | PLANNED |
-| NVD vulnerability review process | PLANNED |
-| Maven Dependency Tree review process | PLANNED |
-| OpenTelemetry | PLANNED |
-| Jaeger | PLANNED |
+| Linting | Frontend ESLint passes; Java Checkstyle runs report-only with inherited debt (RISK-012) |
+| Playwright | VERIFIED: CHG-013 desktop/mobile journeys |
+| Chromium | VERIFIED: four Phase 1 browser tests |
+| Grype | IN_PROGRESS (runnable via `docker run --rm anchore/grype:latest`; not yet in CI) |
+| NVD vulnerability review process | IMPLEMENTED; reviewed findings recorded in risk register |
+| Maven Dependency Tree review process | VERIFIED (`mvn dependency:tree` run successfully) |
+| OpenTelemetry | VERIFIED (traces generated — confirmed at runtime) |
+| Jaeger | VERIFIED (traces visible — confirmed via Jaeger API, real cross-service trace) |
 
 ---
 
@@ -1901,10 +1913,10 @@ PLANNED
 Existing foundations:
 
 ```text
-API Gateway               REVIEW_REQUIRED
-Discovery Service         REVIEW_REQUIRED
-Authentication Service    REVIEW_REQUIRED
-Infrastructure Baseline   REVIEW_REQUIRED
+API Gateway               ALIGNED (route inventory pending Phase 1+)
+Discovery Service         ALIGNED
+Authentication Service    MODIFICATION_REQUIRED (demo roles/seed data)
+Infrastructure Baseline   MODIFICATION_REQUIRED (prior-project naming — CHG-001)
 ```
 
 ---

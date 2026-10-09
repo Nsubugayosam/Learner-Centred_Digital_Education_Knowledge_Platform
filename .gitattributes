@@ -1,0 +1,3 @@
+# These scripts are bind-mounted into Linux containers from Windows checkouts.
+infra/postgres/*.sh text eol=lf
+infra/postgres/*.sql text eol=lf

@@ -2080,6 +2080,190 @@ If the answer to any of these is unclear, review the relevant architecture docum
 
 ---
 
-# 100. Final Principle
+# 100. Automatic Phase Progression Rule
+
+The implementation agent must not require manual approval between normal implementation phases when the current phase has been fully completed and verified.
+
+If a phase reaches its documented completion criteria, the agent should:
+
+```text
+Complete Current Phase
+      ↓
+Run Required Verification
+      ↓
+Update Progress Tracker
+      ↓
+Update Phase Notes
+      ↓
+Update Risks / Blockers / Changes
+      ↓
+Mark Phase VERIFIED where justified
+      ↓
+Create Next Phase Notes
+      ↓
+Mark Next Phase IN_PROGRESS
+      ↓
+Continue Implementation
+```
+
+without waiting for the project owner to explicitly say "next".
+
+## Continue automatically when
+
+The agent should proceed to the next documented phase when all of the following are true:
+
+1. current phase requirements are implemented;
+2. required tests have actually run and passed;
+3. required architecture invariants remain satisfied;
+4. no unresolved blocker prevents the next phase;
+5. no unresolved architectural decision requires owner input;
+6. no destructive or irreversible action requires explicit approval;
+7. the next phase is already defined in the approved implementation roadmap;
+8. no explicit instruction says to stop.
+
+## Do not stop merely because
+
+Do not stop only because:
+
+```text
+A phase ended
+A milestone was reached
+A new service needs to be created in the next approved phase
+The next roadmap phase begins
+Project-management documents need updating
+A new phase-note file must be created
+```
+
+These are normal implementation activities.
+
+## Stop and request owner input only when
+
+Pause and request a decision if there is a genuine decision point such as:
+
+```text
+Architecture conflict
+Requirement contradiction
+Destructive migration
+Data-loss risk
+Security-policy ambiguity
+Major service-boundary change
+New infrastructure not covered by architecture
+New external dependency with significant impact
+Commercial/product decision not already documented
+Scientific-validation decision requiring a subject expert
+Unresolved blocker that prevents safe continuation
+```
+
+Do not manufacture decision points unnecessarily.
+
+## Phase transition rule
+
+When a phase is verified:
+
+```text
+Current Phase = VERIFIED
+```
+
+Then automatically:
+
+```text
+Next Phase = IN_PROGRESS
+```
+
+and create/update the relevant phase note.
+
+## Implementation roadmap authority
+
+The approved implementation roadmap determines the normal sequence.
+
+For the current project:
+
+```text
+Phase 0
+Existing Foundation Alignment
+
+        ↓
+
+Phase 1
+Learner + Curriculum + Library
+
+        ↓
+
+Phase 2
+Learning + Practice + Revision
+
+        ↓
+
+Phase 3
+Assessment
+
+        ↓
+
+Phase 4
+Learner Progress
+
+        ↓
+
+Phase 5
+AI + RAG
+
+        ↓
+
+Phase 6
+Organisation / Teacher / Coaching Maturity
+
+        ↓
+
+Phase 7
+Notifications / Audit / Analytics / Operational Maturity
+
+        ↓
+
+Phase 8
+Virtual Laboratory Foundation
+
+        ↓
+
+Phase 9
+Virtual Laboratory Expansion
+
+        ↓
+
+Phase 10
+Commercial Access
+```
+
+The agent may move from one phase to the next automatically when the documented completion criteria are satisfied.
+
+## Commit behavior
+
+Phase progression does not automatically grant permission to create Git commits unless the repository instructions already permit agent-created commits.
+
+If commits are permitted, the agent must still follow the Git attribution rule and must never add itself as author/co-author.
+
+If commits are not explicitly permitted, continue implementation while leaving changes unstaged/uncommitted as required by the current repository rules.
+
+## No false verification
+
+Automatic progression must never be achieved by weakening verification.
+
+Do not mark a phase VERIFIED because:
+
+```text
+code exists
+the service compiles
+files were created
+tests were planned
+```
+
+Verification must reflect checks that actually ran.
+
+## Final principle of this section
+
+> **The agent should operate continuously through the approved roadmap, stopping only for real decisions or blockers—not for routine phase boundaries.**
+
+---
+
+# 101. Final Principle
 
 > **Implement the documented platform incrementally, preserve domain authority, reuse existing foundations, test what you build, record meaningful changes, and leave the repository in a state that another competent developer or agent can understand and continue.**

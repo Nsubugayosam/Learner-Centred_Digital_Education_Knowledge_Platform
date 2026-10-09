@@ -3429,3 +3429,197 @@ without allowing any one context to replace the learner as the centre.
 The final rule is:
 
 > **Every major feature should exist because it solves a traceable problem, every authoritative record should have a clear owner, every cross-domain interaction should have an explicit contract, and every critical requirement should have a test proving that the platform still satisfies it.**
+
+---
+
+## Implementation evidence snapshot — 2026-10-06 handover
+
+This snapshot records repository evidence; it does not change requirements or mark an entire phase verified. Earlier phase-note HTTP results are historical evidence. Current validation is distinguished below, and the mandatory Phase 1 browser/content journey remains incomplete.
+
+| Requirement | Current implementation status | Evidence and verification limits |
+|---|---|---|
+| SR-LRN-001 | VERIFIED for independent self-service profile creation | Existing learner service and schema; fresh two-user HTTP journey creates learner profiles without organisation context. Cross-learner/admin APIs are not implemented. Scoped creation-event reliability is verified below (RISK-015 resolved). |
+| SR-LRN-002 | IMPLEMENTED; identity link and schema permissions VERIFIED within current scope | Separate Authentication User and Learner models/schemas with logical user reference; API script checks distinct IDs and the correct authenticated-user link. Subsequent CHG-009 verifies own-schema access and denies cross-schema access for all four active service principals; future domain lifecycle verification remains pending. |
+| SR-LRN-003 | NOT_STARTED for membership-change acceptance | Organisation membership lifecycle is a Phase 6 requirement; cannot verify its effect before that implementation. |
+| SR-LRN-004 | IN_PROGRESS | Preferred language exists on the profile; the separate learner-preferences capability is absent. |
+| SR-CUR-001 | IN_PROGRESS | Subject/concept browsing works (historical tests and fresh HTTP browse); frameworks, levels, learning outcomes, and authoring/governance remain incomplete. |
+| SR-CUR-002 | NOT_STARTED | No concept relationship/prerequisite implementation. Parent-child hierarchy alone does not satisfy this requirement. |
+| SR-CUR-003 | IMPLEMENTED boundary only | Curriculum owns its schema and browse data; no AI writer exists. Approved-content governance and authority regression verification remain incomplete. |
+| SR-LIB-001 | IN_PROGRESS | Published demo metadata is discoverable by concept and resource ID; general catalogue search and learner-facing UI are absent. |
+| SR-LIB-002 | IN_PROGRESS | Concept mapping exists through logical external IDs; subject/topic/outcome mapping is absent. The retained manual demo mapping is a verification fixture, not an implemented authoring workflow. |
+| SR-LIB-003 | NOT_STARTED | No ResourceFile/object-storage content delivery implementation. |
+| SR-LIB-004 | IMPLEMENTED; API behavior VERIFIED | Self-service save/resume API and real Kafka-fed projection were verified with two learners. Actual resource reading and the required browser resume journey are still missing. |
+| SR-LIB-005 | IMPLEMENTED; API behavior VERIFIED | Real HTTP/Kafka checks confirm create/list, owner removal, anonymous denial, and denied cross-learner removal with the bookmark retained. Required browser bookmarking remains incomplete. |
+| SR-LIB-006 | NOT_STARTED | Highlight implementation absent. |
+| SR-LIB-007 | NOT_STARTED | Private resource annotations absent; a bookmark note is not a full annotation capability. |
+| SR-LIB-008 | IMPLEMENTED boundary only | ReaderService writes reading state/bookmarks in library_schema and does not update mastery. Full architecture regression/evidence interpretation verification remains pending. |
+
+Operational gaps and verification caveats: RISK-012 (current security findings, report-only lint, unobserved hosted CI). RISK-016 is resolved for four active database principals below. RISK-017 is resolved for the Authentication validation/malformed-body paths below; RISK-015 is resolved only for the tested LearnerCreated-to-Library integration. BLOCK-003's historical coordination failure is not present in the locally tested stack; do not infer a broker root-cause fix from successful reproduction checks.
+
+### Phase 1 event reliability evidence — 2026-10-06
+
+The following statuses apply only to LearnerCreated publication and Library projection, not
+to every platform producer/consumer. Authentication's inherited integration is outside this increment.
+
+| Requirement | Scoped status | Executed evidence and limits |
+|---|---|---|
+| SR-INT-002 | VERIFIED for this event contract | PostgreSQL contract tests and live Gateway creation verify stable business type, integer version 1 and required aggregate/correlation metadata; consumer rejects invalid metadata. |
+| SR-INT-005 | VERIFIED for this projection | LearnerEventReliabilityTest exercises matching duplicate and concurrent delivery with one PostgreSQL projection; identity conflict preserves the existing row and is recovered to DLT. |
+| SR-INT-006 | VERIFIED for Learner creation | PostgreSQL tests confirm joint profile/intent commit and rollback, rejected intent insert rollback, worker isolation, concurrent claim locking, retry identity and safe republication after acknowledgement/database rollback. |
+| SR-INT-007 | VERIFIED for this listener | Actual Kafka listener retries a transient failure and succeeds; three total failed attempts trigger recovery. Pending outbox retries remain retained with capped delay. |
+| SR-INT-008 | VERIFIED for scoped integration recovery | Actual Kafka tests confirm DLT payload/metadata and block source-offset commit on failed DLT publication, then recover when publication succeeds. Live unsupported-version fixture is retained on the explicitly provisioned DLT without projection mutation. |
+| SR-INT-010 | VERIFIED for this version strategy | New integer version 1 and retained legacy string version 1.0 are accepted; unsupported new version is dead-lettered, then a corrected fixture replay succeeds. |
+| SR-OBS-001 | VERIFIED for this asynchronous flow | HTTP metadata validation/thread cleanup tests pass; live outbox metadata retains the original correlation/traceparent. Jaeger trace 9fac50035bd4481d8b1cbc8b786cfcef includes Gateway, Learner and Library's Kafka receive span after the broker outage. This does not cover every platform flow. |
+
+Full Maven verify: 16 Learner and 28 Library tests, zero failures/errors/skips. Final logs:
+`learner-service/target/event-reliability-final-verify.log` and Library's corresponding file.
+The live outage/duplicate/DLT/Jaeger and reader API regression script passed; normal authentication
+configuration was restored and the stack is healthy. See CHG-007, RISK-015 and the Phase 1 note
+for packaging-workaround limits. Subsequent CHG-008 resolves RISK-017, and CHG-009 below resolves
+RISK-016 for the four tested active principals.
+
+### Authentication validation/privacy evidence — 2026-10-06
+
+| Requirement / documented rule | Scoped status | Executed evidence and limits |
+|---|---|---|
+| SR-SEC-001 | VERIFIED for this foundation-maintenance correction | Existing Authentication service retained; valid signup, OTP challenge, default 2FA configuration and anonymous denial regression checks pass. This does not verify every identity capability. |
+| SR-API-003; API design §§32/34 | VERIFIED for request-body validation errors | Invalid signup fields return 400 VALIDATION_FAILED with field/code metadata; absent/malformed bodies return 400 INVALID_REQUEST_BODY. Error envelope/path/timestamp and an existing MDC correlation reference are preserved. |
+| SRS NFR-014; security §9; QA §§118/121 | VERIFIED for these privacy paths | Captured logs/responses exclude submitted private fixture values with explicit Boot debug mode; deployment YAML guards Spring Web logging. Live Gateway/Authentication logs and the scoped Jaeger trace contain no tested private values. Other logging paths are not exhaustively audited. |
+| SR-OBS-001 | VERIFIED for this validation request | Live trace e7736b7c477e427fa34f195252cb1e65 contains Gateway and Authentication; trace contents were inspected privately for the tested secret markers. |
+
+Full Authentication `mvn -B -ntp verify`: 51 tests, zero failures/errors/skips; seven new checks
+passed in a subsequent focused verify with debug explicitly enabled. Final lint: 3,067 inherited
+warnings, zero in the changed handler. Logs are in Authentication's ignored
+`target/auth-validation-final-verify.log`, `target/auth-validation-focused-verify.log`, and
+`target/auth-validation-runtime-verification.log`. The repeatable local script is
+`scripts/verification/authentication-validation-privacy.ps1`. RISK-017 / ISSUE-001 are resolved
+for this bounded correction; subsequent CHG-009 resolves RISK-016 within the scope below.
+RISK-012 remains open and Phase 1 remains IN_PROGRESS.
+
+### Database principal isolation evidence — 2026-10-06
+
+| Requirement | Scoped status | Executed evidence and limits |
+|---|---|---|
+| SR-DATA-001 | VERIFIED for four active database principals | Actual service credentials authenticate over TCP; own-schema CRUD/DDL succeeds and all other owned-schema read/write/DDL is denied with 42501. Database CREATE, PUBLIC access, administrator/cross-service role switching and elevated authority are denied. Actual Flyway migrations run under the documented startup sequence; future service/production provisioning is outside scope. |
+| SR-DATA-002 | VERIFIED for present schema references | Catalog cross-schema FK count is zero; external domain references remain logical IDs. This does not verify future domains or every logical reference's lifecycle. |
+| SR-DATA-004 | VERIFIED for current PostgreSQL ownership boundary | Four active schemas/tables/sequences have the documented service role owner. Guarded transactional adoption preserved every one of 21 original table row counts, existing sequence positions and Flyway history. No whole-platform authoritative-record completeness claim. |
+| SR-LRN-002 | VERIFIED for retained identity separation regression | Separate Authentication and Learner principals/schema ownership plus the actual two-user API journey preserve distinct user/learner IDs and authenticated-user linkage. No organisation membership dependency introduced. |
+| SR-OBS-001 | VERIFIED for post-provisioning regression flows | Live Authentication trace b273fbc317d34c02b31ad487171bb7df and Learner/Kafka/Library trace ddc8aab1cdda463097692d6233874f9f passed after adoption. Normal 2FA configuration restored after the existing event script. |
+
+Full four-service Maven verify: Authentication 58 / Learner 16 / Curriculum 5 / Library 28
+(107 tests), zero failures/errors/skips; focused Authentication 14 checks passed after lint cleanup.
+Six DatabaseIsolationProvisioningTest cases use real PostgreSQL 16 and all four real migration sets
+for fresh/retained adoption, permissions, safe credentials, repeatability and guarded failure cases.
+Live `scripts/verification/database-schema-isolation.ps1`, Authentication privacy and event/reader
+scripts passed against rebuilt images; all four applications are healthy on restricted credentials.
+Evidence logs and startup/packaging limits are in the active Phase 1 note, CHG-009 and database
+runbook. Final lint remains report-only. Fresh Grype scans of each final image report 17 Critical
+findings, initially reviewed under RISK-012 and unresolved. No clean security/release/Phase 1 exit,
+future-service isolation or production secret-management verification claim.
+
+### Existing Java maintenance regression evidence — 2026-10-07 (CHG-010)
+
+This scoped evidence follows the approved security/QA maintenance work; it does not change
+requirements, create a new service or verify the Phase 1 content/browser journey.
+
+| Requirement | Scoped status | Executed evidence and limits |
+|---|---|---|
+| SR-INF-001–003; SR-SEC-001 | VERIFIED for existing-foundation upgrade regressions | Reused Gateway/Discovery/Authentication remain in place. All six final Maven verifications passed 152 tests. Gateway deployment binding preserves explicit routes, disabled discovery routes and GET retries. Actual signup, normal OTP without token issuance, authenticated API routing and anonymous denial passed; no full identity lifecycle/commercial access claim. |
+| SR-API-003; SRS NFR-014 | VERIFIED for Authentication validation/header/privacy regressions | Live safe 400 responses and 201/200/401 behavior, no-store/no-cache and frame denial, private-value exclusion from logs/traces passed. Seven Authentication HTTP tests include the existing debug guard. Not an exhaustive privacy or security audit. |
+| SR-DATA-001/004 | VERIFIED for four-principal upgrade regression | Actual new migration/permission startup jobs exited zero on retained data, all 21 pre-upgrade row counts including Flyway history matched before new fixtures, and authenticated own-schema operations/cross-schema denial passed. Future services and production provisioning remain outside scope. |
+| SR-INT-002/005/006/007/008/010 | VERIFIED for existing Learner-to-Library upgrade regression | Full live broker-outage profile/outbox commit and retry, publication recovery, duplicate-safe projection/zero lag, byte-identical version-2 DLT fixture and no invalid projection passed, alongside the existing real PostgreSQL/embedded-Kafka tests. Existing event envelope/topic/version/legacy strategy retained. |
+| SR-LIB-004/005 | API regression VERIFIED; full reader remains incomplete | Two-learner save/resume and bookmark ownership checks passed after the dependency upgrade. Actual content delivery and Next.js/Chromium journeys remain absent. |
+| SR-OBS-001 | VERIFIED for these upgrade regression flows | Final Netty-patched Gateway: post-cleanup Authentication trace 271f4067f2c04ede9ee66c58fcad99cc and creation/Kafka-fed Library trace 7bc6eb9f607542bca57d3f2abb8b8bb9 passed. Normal 2FA restored, override removed, all eight healthchecked services healthy and Jaeger running. Not all future flows. |
+
+Final runtime JAR checksums match the verified local artifacts, non-root users and pinned OpenSSL
+packages were checked. Initial artifact/probe failures and corrections are documented in the
+active phase note; RISK-018 remains open for the unknown local integrity/scanner-coverage cause.
+Gateway's coherent Netty 4.1.137.Final patch passed a subsequent clean 39-test verify, recursive
+archive CRC, all 17 module versions, image/deployed checksums and full live outage/DLT/reader
+regressions. Final traces: Authentication 271f4067f2c04ede9ee66c58fcad99cc and creation/Kafka-fed
+Library 7bc6eb9f607542bca57d3f2abb8b8bb9. Post-cleanup normal OTP/header/privacy passed again.
+Final Grype: four database-service images each 79 matches/1 Critical (previously 244/17),
+Discovery 76/1, Gateway 76/0 with no Netty matches. All expected targets, valid databases and Java
+findings were checked; an initial incomplete Library scan is excluded from those results.
+RISK-012 remains open for MVC/other findings, report-only lint, scanner enforcement and unobserved
+hosted CI. CHG-010 is VERIFIED for its bounded scope; Phase 1 remains IN_PROGRESS. No phase transition.
+
+### Jackson/JDBC maintenance regression evidence — 2026-10-07 (CHG-011)
+
+This increment updates existing Jackson/JDBC dependencies and adds three Library MVC binding
+regressions. It does not introduce a capability, service, schema, topic or architecture decision.
+
+| Requirement | Scoped status | Executed evidence and limits |
+|---|---|---|
+| SR-INF-001–003; SR-SEC-001 | Existing-foundation regression VERIFIED | Six clean Maven verifications passed 155 tests, zero failures/errors/skips. Reused foundation services, routing, normal OTP without token issuance and anonymous denial passed. No full identity-lifecycle claim. |
+| SR-API-003; SRS NFR-014 | Tested Authentication validation/header/privacy regression VERIFIED | Live safe 400/201/200/401 behavior, cache/frame headers and private-value exclusion from logs/traces passed. Library malformed-body/privacy behavior is a separate unverified follow-up, RISK-019. |
+| SR-DATA-001/004 | Existing four-principal regression VERIFIED | All 21 retained table counts, including Flyway history, matched after startup before new fixtures. Live own-schema operations and cross-schema/role-escalation denial passed. Migration jobs were not rerun by this increment; no new schema or production-provisioning claim. |
+| SR-INT-002/005/006/007/008/010 | Existing Learner-to-Library regression VERIFIED | Full broker-outage profile/outbox commit, retry/recovery, duplicate-safe projection/zero lag, byte-identical unsupported-version DLT and no invalid projection passed. Existing PostgreSQL/embedded-Kafka tests passed within the Maven suite. |
+| SR-LIB-004/005 | API regression VERIFIED; full reader incomplete | Numeric/quoted decimal binding preserves precision and authenticated identity; omitted percentage remains an optional update. Actual two-learner reader-state/bookmark ownership checks passed. Standalone binding tests do not independently verify the security filter chain. Content delivery and Next.js/Chromium journeys remain incomplete. |
+| SR-OBS-001 | Tested upgrade flows VERIFIED | Gateway/Learner/Kafka-fed Library trace 4647b3226c2a43f4a075c42edbb36e18 and final normal Authentication/privacy trace ef1c7135b7e14842928e6f3d1bab8f85 passed. Temporary override/file removed; eight healthchecked services healthy and Jaeger running. |
+
+Packaged archive CRC/version inventories and image/deployed JAR checksums passed for all six
+services. Jackson annotations remain 2.21 as selected by vendor BOM 2.21.7. JDBC advisory TLS/
+certificate conditions were not reproduced locally. Runtime-stage packaging was uncached and
+uncompressed; normal cached multi-stage build repair is not claimed. Checkstyle remains
+report-only (3067/823/58/202/206/376 for Authentication/Gateway/Discovery/Learner/Curriculum/Library).
+All six final image scans passed after preserving the failed checksum evidence, refreshing once
+and rerunning remaining scans sequentially. Grype 0.119.0 / valid DB built 2026-10-07T06:31:48Z:
+four database-service images 67 matches/1 Critical, Discovery 65/1, Gateway 65/0; no Jackson/JDBC
+findings remain. Expected image repository digests/all rootfs layers, default hash/age validation
+and Java coverage passed. CHG-011 is VERIFIED for this bounded scope; RISK-012/018/019 remain open.
+No clean scan/lint, hosted CI, release or whole-phase claim; Phase 1 remains IN_PROGRESS.
+
+### Library request-body/privacy evidence — 2026-10-08 (CHG-012)
+
+| Requirement | Scoped status | Executed evidence and limits |
+|---|---|---|
+| SR-API-003; SRS NFR-014 | Tested Library body/error and MVC privacy paths VERIFIED | Seven actual MVC/security tests under Boot debug import production logging configuration. Six failed before correction; all passed afterward. Live Gateway/backend malformed JSON, invalid decimal, missing reader body and malformed bookmark input return safe 400 envelopes/headers. Private canaries are absent from logs and Jaeger with actual DEBUG=true. Generic/business exceptions remain outside scope. |
+| SR-LIB-004/005; SR-SEC-001 | Existing authenticated API regression VERIFIED | Anonymous malformed requests remain 401; rejected input leaves reader/bookmark data unchanged. Valid private position/decimal save/resume and two-learner ownership passed. No content reader or browser-completion claim. |
+| SR-INT-002/005/006/007/008/010 | Existing integration regression VERIFIED | Full Library suite includes PostgreSQL/embedded Kafka. Live publication, duplicate projection/zero lag, byte-identical DLT and no invalid projection passed. No new contract or broker-outage rerun. |
+| SR-OBS-001 | Tested request/event flows VERIFIED | Gateway/Library privacy trace aa356308a00f4f0bbf66870ad5919908 includes at least 26 server spans and no private canary. Creation/Kafka-fed Library trace 76820a9dc7504bdba72c933f590bdf55 passed. Final normal Authentication OTP/privacy trace b6387b2eb19d4c15b106cba764726ce8 passed after cleanup. |
+
+Full Library verification: 38 tests, zero failures/errors/skips. Final focused packaging: seven
+tests; Checkstyle remains 376 inherited report-only warnings. CRC and image/deployed JAR identity
+passed. Fresh Library Grype: 67 findings (1 Critical/14 High), valid DB/hash/age and Java coverage,
+matching image repository digest/layers. RISK-019 resolved only for these paths; RISK-012/018
+remain open. Normal configurations restored, temporary overrides removed, services healthy.
+CHG-012 is VERIFIED for its bounded scope; Phase 1 remains IN_PROGRESS.
+
+### Current Phase 1 closure - CHG-013 (verified 2026-10-08; reconciled 2026-10-09)
+
+This current status supersedes the incomplete Phase 1 statements in the dated evidence above.
+Roadmap sections 23-38 are VERIFIED for the local independent learner reading slice. Evidence:
+`docs/project-management/07-phase-01-readiness-checklist.md` and the Phase 1 phase note.
+
+| Requirement | Current scoped status | Implementation and executed verification |
+|---|---|---|
+| SR-LRN-001/002/004 | IMPLEMENTED and VERIFIED for independent profile/preferences | Separate learner ID, ACTIVE initial status, self-service profile and allowed preferences; 17 Learner tests and real OTP/profile browser journeys without organisation membership. |
+| SR-LRN-003 | Phase 6 membership continuity remains NOT_IMPLEMENTED | Its individual requirement explicitly schedules Phase 6; the Phase 1 summary range does not require introducing Organisation now. |
+| SR-CUR-001/002/003 | IMPLEMENTED and VERIFIED for initial curated catalogue | Framework/level/subject/topic/concept/outcome/relationship model, publication filtering and logical mappings; six Curriculum tests and browser framework/concept/outcome discovery. Full authoring/governance remains beyond the initial roadmap slice. |
+| SR-LIB-001/002 | IMPLEMENTED and VERIFIED | Published search by text/type/author and logical subject/topic/concept/outcome mappings, books/editions metadata; integration tests and browser discovery/filter checks. |
+| SR-LIB-003 | IMPLEMENTED and VERIFIED for UTF-8 text content | Private S3-backed published content, version/checksum metadata, real pinned-provider repeated upload/read test and browser reading. Additional reader formats are future extensions per roadmap section 34. |
+| SR-LIB-004/005/006/007 | IMPLEMENTED and VERIFIED | Position, bookmarks, versioned highlights and private annotation CRUD; actual owner isolation, fresh OTP sign-in and resume in desktop/mobile Chromium. Library full 41-test run plus four focused final tests (three overlap). |
+| SR-LIB-008 | VERIFIED for implemented reader | Reading updates personal reader state, never mastery or official assessment results; authority boundaries preserved. |
+| SR-SEC-001; SR-API-003 | VERIFIED for tested self-service paths | Backend ownership, two-account denial, anonymous 401, browser origin checks, HttpOnly cookies, stripped token responses and safe invalid-body behavior. Not a whole-platform security certification. |
+| SR-DATA-001/004 | VERIFIED for four active service principals | Real migrations, six provisioning tests, retained-stack own-schema operations/cross-schema denial and zero cross-schema foreign keys. Learning provisioning is separate Phase 2 work. |
+| SR-INT-002/005/006/007/008/010 | VERIFIED for recorded Learner-to-Library scope | Existing outage/duplicate/DLT evidence retained; private LearnerUpdated outbox regression passed, no preference values in payload. No newly claimed outage rerun. |
+| SR-OBS-001 | VERIFIED for browser reader flow | Gateway/Library Jaeger traces 48f0437504c3245bd07139e77b24b9bd and 1fb3403995ad731443fe6258ed9c1e13 checked by browser tests. |
+| SR-LNG-001 | VERIFIED for independent goals (CHG-015) | Restricted PostgreSQL/backend checks, actual OTP desktop/mobile save/list/resume, two-learner isolation and HTTP/Kafka Jaeger traces passed; see Phase 2 note. |
+| SR-LNG-002 through SR-LNG-011 | Phase 2 IN_PROGRESS; not yet implemented/verified | Independent activities/sessions, practice, feedback and revision follow goals. Organisation/coach assignment awaits documented relationship scope; study groups may follow in Phase 6. |
+
+Frontend ESLint, typecheck, production build and four desktop/mobile Chromium tests passed.
+Real Authentication OTP was consumed by a synthetic-account test-only Kafka receiver; actual
+email delivery was not verified. Reviewed Grype findings, report-only inherited Java lint and
+unobserved hosted CI remain under RISK-012/018/020. No production-readiness claim is made.
+
+### Phase 2 independent goal backend - CHG-014 (2026-10-09)
+
+SR-LNG-001 is IMPLEMENTED in the Learning backend with isolated verification passed: own-schema
+goal migration and POST/GET API, authenticated ownership derived from the local learner projection,
+strict input, bounded listing and safe retry/error responses. Fifteen tests passed (eight actual
+PostgreSQL/HTTP and seven event contract); enforced Checkstyle has zero violations. The scenario
+requires no organisation, preserving the independence invariant; it does not implement activities
+under SR-LNG-003. No live Learning provisioning, Gateway/frontend integration, real OTP/browser
+goal journey, Learning Kafka recovery or Jaeger flow is claimed. Complete that integration before
+marking the full goal slice VERIFIED. SR-LNG-002 through 011 remain unimplemented in this increment.

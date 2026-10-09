@@ -57,8 +57,8 @@ class SuperAdminBootstrapInitializerTest {
 
     private final UUID superAdminRoleId = UUID.randomUUID();
     private final List<permissions> catalog = List.of(
-            permissions.builder().id(UUID.randomUUID()).resource("CELL").action("VIEW").build(),
-            permissions.builder().id(UUID.randomUUID()).resource("MEMBERSHIP").action("APPROVE").build(),
+            permissions.builder().id(UUID.randomUUID()).resource("USER").action("VIEW").build(),
+            permissions.builder().id(UUID.randomUUID()).resource("ROLE").action("ASSIGN").build(),
             permissions.builder().id(UUID.randomUUID()).resource("SYSTEM_CONFIG").action("VIEW").build());
 
     @BeforeEach
@@ -111,13 +111,11 @@ class SuperAdminBootstrapInitializerTest {
         // catalog's own future growth — bound-check that it actually ran, not an exact count).
         verify(permissionsRepository, atLeast(10)).save(any(permissions.class));
 
-        // All five standing roles created, SUPER_ADMIN granted EVERY permission returned by
+        // All three standing roles created, SUPER_ADMIN granted EVERY permission returned by
         // findAll() — this is the user-facing guarantee: "the super admins have all the permissions."
         verify(rolesRepository).save(argThatRoleName("SUPER_ADMIN"));
         verify(rolesRepository).save(argThatRoleName("ADMIN"));
-        verify(rolesRepository).save(argThatRoleName("CELL_COORDINATOR"));
-        verify(rolesRepository).save(argThatRoleName("CELL_LEADER"));
-        verify(rolesRepository).save(argThatRoleName("MEMBER"));
+        verify(rolesRepository).save(argThatRoleName("USER"));
         verify(rolePermissionsRepository, times(catalog.size()))
                 .save(argThat(rp -> rp != null && rp.getRoleId().equals(superAdminRoleId)));
 
@@ -146,17 +144,14 @@ class SuperAdminBootstrapInitializerTest {
         // Every standing role already exists, and each already has exactly the catalog
         // permissions it's entitled to linked (mirroring SuperAdminBootstrapInitializer's own
         // per-role permission sets, restricted to this test's 3-permission catalog):
-        // SUPER_ADMIN/ADMIN get all 3, CELL_COORDINATOR/CELL_LEADER get CELL:VIEW +
-        // MEMBERSHIP:APPROVE, MEMBER gets none of these 3.
+        // SUPER_ADMIN/ADMIN get all 3, USER gets none of these 3.
         java.util.Map<String, java.util.Set<String>> roleCatalogKeys = java.util.Map.of(
-                "SUPER_ADMIN", java.util.Set.of("CELL:VIEW", "MEMBERSHIP:APPROVE", "SYSTEM_CONFIG:VIEW"),
-                "ADMIN", java.util.Set.of("CELL:VIEW", "MEMBERSHIP:APPROVE", "SYSTEM_CONFIG:VIEW"),
-                "CELL_COORDINATOR", java.util.Set.of("CELL:VIEW", "MEMBERSHIP:APPROVE"),
-                "CELL_LEADER", java.util.Set.of("CELL:VIEW", "MEMBERSHIP:APPROVE"),
-                "MEMBER", java.util.Set.of());
+                "SUPER_ADMIN", java.util.Set.of("USER:VIEW", "ROLE:ASSIGN", "SYSTEM_CONFIG:VIEW"),
+                "ADMIN", java.util.Set.of("USER:VIEW", "ROLE:ASSIGN", "SYSTEM_CONFIG:VIEW"),
+                "USER", java.util.Set.of());
 
         List<roles> allRoles = new ArrayList<>();
-        for (String name : List.of("SUPER_ADMIN", "ADMIN", "CELL_COORDINATOR", "CELL_LEADER", "MEMBER")) {
+        for (String name : List.of("SUPER_ADMIN", "ADMIN", "USER")) {
             UUID id = "SUPER_ADMIN".equals(name) ? superAdminRoleId : UUID.randomUUID();
             roles role = roles.builder().id(id).roleName(name).build();
             allRoles.add(role);
@@ -193,7 +188,7 @@ class SuperAdminBootstrapInitializerTest {
         verify(userRepository, never()).save(any(users.class));
         verify(passwordEncoder, never()).encode(anyString());
 
-        assertThat(allRoles).hasSize(5);
+        assertThat(allRoles).hasSize(3);
     }
 
     private roles argThatRoleName(String expected) {

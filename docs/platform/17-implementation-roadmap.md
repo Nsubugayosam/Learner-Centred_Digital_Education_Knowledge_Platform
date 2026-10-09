@@ -2,19 +2,19 @@
 
 ## Learner-Centred Digital Education and Knowledge Platform
 
-**Document:** Implementation Roadmap  
-**Version:** 1.0  
-**Status:** Implementation Planning Baseline  
-**Implementation Model:** Incremental capability delivery built on reusable platform foundations  
-**Existing Reusable Foundations:** API Gateway, Discovery Service, Authentication Service, Infrastructure Baseline  
-**Primary Backend:** Java Spring Boot  
-**Frontend:** Next.js  
-**AI Service:** Python  
-**Messaging:** Apache Kafka  
-**Database:** PostgreSQL  
-**Observability:** OpenTelemetry + Jaeger  
-**Testing:** Linting, Playwright, Chromium, Grype, NVD, Maven Dependency Tree  
-**Commercial Access:** Deferred  
+**Document:** Implementation Roadmap
+**Version:** 1.0
+**Status:** Implementation Planning Baseline
+**Implementation Model:** Incremental capability delivery built on reusable platform foundations
+**Existing Reusable Foundations:** API Gateway, Discovery Service, Authentication Service, Infrastructure Baseline
+**Primary Backend:** Java Spring Boot
+**Frontend:** Next.js
+**AI Service:** Python
+**Messaging:** Apache Kafka
+**Database:** PostgreSQL
+**Observability:** OpenTelemetry + Jaeger
+**Testing:** Linting, Playwright, Chromium, Grype, NVD, Maven Dependency Tree
+**Commercial Access:** Deferred
 **Virtual Laboratory:** Later major capability after core educational workflows are proven
 
 ---

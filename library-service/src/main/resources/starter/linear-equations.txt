@@ -1,0 +1,25 @@
+Linear equations: a first guide
+
+An equation states that two expressions have the same value. In x + 3 = 8, the letter x stands for a number we want to find. Our aim is to find a value that makes the statement true.
+
+Keep the balance
+
+Imagine a balanced scale. Adding or removing the same amount on both sides keeps it balanced. Equations follow the same rule: applying the same valid operation to both sides preserves equality.
+
+For x + 3 = 8, subtract 3 from both sides. This gives x + 3 - 3 = 8 - 3, so x = 5. Check by substituting 5 into the original equation: 5 + 3 = 8.
+
+Undo multiplication
+
+In 4x = 20, 4x means four times x. Divide both sides by 4 to obtain x = 5. Division by zero is not permitted. Here the divisor is 4, so the operation is valid.
+
+Combine two steps
+
+Solve 2x + 3 = 11. First subtract 3 from both sides to get 2x = 8. Then divide both sides by 2 to get x = 4. Substitution checks the answer: 2 times 4 plus 3 equals 11.
+
+A useful habit
+
+Write each operation on both sides, simplify carefully and check the answer in the original equation. Reading this guide is a starting point; understanding grows through explanation and practice, not through a reading-completion percentage.
+
+Reflect
+
+Why would subtracting 3 from only one side change the solution? Write a private note explaining the balance rule in your own words. You can bookmark an example, highlight a useful sentence and return to this reading position later.

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 import java.util.Map;
 
-/** Published to {@code church.notification.events} for the (future) Notification Service to
+/** Published to {@code education.notification.events} for the (future) Notification Service to
  *  dispatch — this service never sends email/SMS itself. */
 @Getter @Builder @NoArgsConstructor @AllArgsConstructor
 public class NotificationRequestedEvent {

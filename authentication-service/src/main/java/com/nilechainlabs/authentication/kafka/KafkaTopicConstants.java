@@ -1,7 +1,8 @@
 package com.nilechainlabs.authentication.kafka;
 
 /**
- * Kafka topic names — {@code church.<domain>.events} per Home Cell's Kafka spec (Document 6).
+ * Kafka topic names — {@code education.<domain>.events} per this platform's Kafka convention
+ * (AGENTS.md §31).
  *
  * <p>This service only ever references these topics, never creates them — provisioning is
  * infrastructure-owned (see {@code infra/kafka/topics.conf}, the single authoritative manifest,
@@ -16,8 +17,8 @@ public final class KafkaTopicConstants {
     }
 
     /** Identity/authentication domain events (login, password, status, role changes, ...). */
-    public static final String AUTHENTICATION_EVENTS = "church.identity.events";
+    public static final String AUTHENTICATION_EVENTS = "education.identity.events";
 
     /** Outbound notification requests consumed by the (future) Notification Service. */
-    public static final String NOTIFICATION_EVENTS = "church.notification.events";
+    public static final String NOTIFICATION_EVENTS = "education.notification.events";
 }

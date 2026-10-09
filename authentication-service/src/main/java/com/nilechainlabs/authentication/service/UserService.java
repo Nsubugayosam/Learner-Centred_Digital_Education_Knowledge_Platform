@@ -56,14 +56,13 @@ public class UserService {
     private final PasswordPolicyService passwordPolicyService;
     private final SessionService sessionService;
 
-    /** Document 8's account states — {@code PENDING_APPROVAL}/{@code REJECTED} only ever existed
-     *  for the maker-checker workflow, which Home Cell doesn't use. */
+    /** Account lifecycle states — {@code PENDING_APPROVAL}/{@code REJECTED} only ever existed
+     *  for a maker-checker workflow this service doesn't use. */
     private static final Set<String> VALID_STATUSES = Set.of(
             "ACTIVE", "SUSPENDED", "INACTIVE", "LOCKED");
 
-    /** Plain Home Cell self-registration: email/password/name/phone → create user, assign the
-     *  {@code MEMBER} role. No branch picker, no external customer record — those were
-     *  bancassurance-only concepts. */
+    /** Plain public self-registration: email/password/name/phone → create user, assign the
+     *  baseline {@code USER} role. No branch picker, no external customer record. */
     @Transactional
     public PublicSignupResponse publicSignup(PublicSignupRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
@@ -75,8 +74,8 @@ public class UserService {
         }
         passwordPolicyService.validate(request.password());
 
-        roles memberRole = _roles_repository.findByRoleName("MEMBER")
-                .orElseThrow(() -> new IllegalStateException("MEMBER role is not configured"));
+        roles defaultRole = _roles_repository.findByRoleName("USER")
+                .orElseThrow(() -> new IllegalStateException("USER role is not configured"));
         users saved = usersDao.save(users.builder()
                 .username(email)
                 .email(email)
@@ -89,9 +88,9 @@ public class UserService {
                 .build());
         userRolesDao.save(user_roles.builder()
                 .userId(saved.getId())
-                .roleId(memberRole.getId())
+                .roleId(defaultRole.getId())
                 .build());
-        publishUserRoleAssigned(saved, memberRole, saved.getId());
+        publishUserRoleAssigned(saved, defaultRole, saved.getId());
         return new PublicSignupResponse(saved.getId(), saved.getEmail(), saved.getStatus(),
                 "Account created successfully");
     }
@@ -324,7 +323,7 @@ public class UserService {
     }
 
     /**
-     * @param permission When set (e.g. "MEMBERSHIP:APPROVE"), restricts results to users whose
+     * @param permission When set (e.g. "ROLE:ASSIGN"), restricts results to users whose
      *                    assigned role(s) grant that authority — backs "who is eligible to do X"
      *                    pickers instead of listing every user.
      */

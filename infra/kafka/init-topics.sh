@@ -1,5 +1,5 @@
 #!/bin/sh
-# Home Cell Kafka topic provisioning — infrastructure-owned, not application-owned.
+# Education platform Kafka topic provisioning — infrastructure-owned, not application-owned.
 #
 # Reads the topic list from topics.conf (mounted alongside this script) rather than embedding it
 # here, so that file stays the single authoritative manifest — see its own header comment for the
@@ -15,7 +15,7 @@ set -eu
 BOOTSTRAP_SERVER="${KAFKA_BOOTSTRAP_SERVER:-kafka:9092}"
 MANIFEST="${KAFKA_TOPICS_MANIFEST:-/kafka-topics/topics.conf}"
 
-echo "Provisioning Home Cell Kafka topics on ${BOOTSTRAP_SERVER} from ${MANIFEST}..."
+echo "Provisioning education platform Kafka topics on ${BOOTSTRAP_SERVER} from ${MANIFEST}..."
 
 grep -v '^\s*#' "$MANIFEST" | grep -v '^\s*$' | while IFS=: read -r topic partitions replication; do
   echo "  - ${topic} (partitions=${partitions}, replication-factor=${replication})"

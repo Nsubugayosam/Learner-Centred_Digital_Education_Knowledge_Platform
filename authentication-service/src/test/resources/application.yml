@@ -39,3 +39,8 @@ bootstrap:
     admin2:
       email: super.admin2@example.com
       password: Password123!
+
+# This test application.yml replaces the deployment YAML; repeat its request-logging guard.
+logging:
+  level:
+    org.springframework.web: INFO

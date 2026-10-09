@@ -1,0 +1,117 @@
+server:
+  port: ${LIBRARY_SERVICE_PORT:8084}
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: library-service
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:education_platform_db}?currentSchema=library_schema
+    username: ${DB_USER:library_service_db_user}
+    password: ${DB_PASS}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      initialization-fail-timeout: 60000
+
+  flyway:
+    enabled: true
+    schemas: library_schema
+    create-schemas: true
+    default-schema: library_schema
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: library_schema
+        hbm2ddl:
+          create_namespaces: true
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          secret-key: ${JWT_SECRET}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BROKERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
+      compression-type: lz4
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 1
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      group-id: library-service-group
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        allow.auto.create.topics: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://discovery-service:8761/eureka/}
+    fetch-registry: true
+    register-with-eureka: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${random.value}
+
+app:
+  seed-demo-data: ${SEED_DEMO_DATA:true}
+  seed-starter-catalogue: ${SEED_STARTER_CATALOGUE:false}
+
+object-storage:
+  endpoint: ${OBJECT_STORAGE_ENDPOINT:http://localhost:8333}
+  access-key: ${OBJECT_STORAGE_ACCESS_KEY:unconfigured}
+  secret-key: ${OBJECT_STORAGE_SECRET_KEY:unconfigured}
+  bucket: education-library
+
+springdoc:
+  api-docs:
+    path: /api/v1/library/v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  endpoint:
+    health:
+      show-details: never
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://jaeger:4318/v1/traces}
+
+logging:
+  level:
+    # MVC DEBUG logs include private request/response records and rejected parsing values.
+    # Keep this explicit even when Boot's general debug mode is enabled.
+    org.springframework.web: INFO
+    com.nilechainlabs: ${APP_LOG_LEVEL:DEBUG}
+    org.springframework.security: ${LOG_LEVEL:DEBUG}
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%X{correlationId}] [%X{userId}] %-5level %logger{36} - %msg%n"

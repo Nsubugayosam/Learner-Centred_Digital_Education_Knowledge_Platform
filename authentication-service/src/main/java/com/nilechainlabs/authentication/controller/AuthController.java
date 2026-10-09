@@ -380,7 +380,7 @@ public class AuthController {
 
     /**
      * Same as /users/search, plus an optional eligibility filter — e.g. {@code permission=
-     * MEMBERSHIP:APPROVE} returns only users whose role(s) actually grant that authority. Backs
+     * ROLE:ASSIGN} returns only users whose role(s) actually grant that authority. Backs
      * "who is eligible to perform this action" pickers so callers reuse the real role/permission
      * model instead of listing every user or hardcoding a list.
      */
