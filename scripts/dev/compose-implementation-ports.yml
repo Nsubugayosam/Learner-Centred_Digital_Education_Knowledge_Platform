@@ -1,0 +1,55 @@
+# Use with docker-compose.yml when another local application owns port 3000.
+# Example: docker compose -p education-impl -f docker-compose.yml \
+#   -f scripts/dev/compose-implementation-ports.yml up -d --build --wait frontend
+services:
+  frontend:
+    container_name: education-impl-frontend
+    ports: !override
+      - "127.0.0.1:13000:3000"
+    environment:
+      PUBLIC_ORIGIN: http://127.0.0.1:13000
+  api-gateway:
+    container_name: education-impl-gateway
+    ports: !override
+      - "127.0.0.1:28080:8080"
+  authentication-service:
+    container_name: education-impl-auth
+  learner-service:
+    container_name: education-impl-learner
+  knowledge-service:
+    container_name: education-impl-knowledge
+  learning-service:
+    container_name: education-impl-learning
+  organisation-service:
+    container_name: education-impl-organisation
+  learner-progress-service:
+    container_name: education-impl-progress
+  ai-service:
+    container_name: education-impl-ai
+  notification-service:
+    container_name: education-impl-notification
+    depends_on:
+      mailpit:
+        condition: service_started
+  analytics-service:
+    container_name: education-impl-analytics
+  audit-service:
+    container_name: education-impl-audit
+  discovery-service:
+    container_name: education-impl-discovery
+  postgres:
+    container_name: education-impl-postgres
+  object-storage:
+    container_name: education-impl-object-storage
+  kafka:
+    container_name: education-impl-kafka
+  kafka-data-init:
+    container_name: education-impl-kafka-data-init
+  kafka-init:
+    container_name: education-impl-kafka-init
+  mailpit:
+    container_name: education-impl-mailpit
+  jaeger:
+    container_name: education-impl-jaeger
+  laboratory-service:
+    container_name: education-impl-laboratory
