@@ -10,6 +10,10 @@
 **Backend Integration:** Apache Kafka  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -79,10 +83,10 @@ The Gateway must not own core educational business logic.
 /api/v1/auth/**             → authentication-service
 /api/v1/learners/**         → learner-service
 /api/v1/organisations/**    → organisation-service
-/api/v1/curriculum/**       → curriculum-service
-/api/v1/library/**          → library-service
+/api/v1/curriculum/**       → knowledge-service / curriculum module
+/api/v1/library/**          → knowledge-service / library module
 /api/v1/learning/**         → learning-service
-/api/v1/assessments/**      → assessment-service
+/api/v1/assessments/**      → learning-service / assessment module
 /api/v1/progress/**         → learner-progress-service
 /api/v1/ai/**               → ai-service
 /api/v1/subscriptions/**    → subscription-service/module
@@ -234,7 +238,15 @@ GET   /api/v1/organisations/{organisationId}/memberships/{membershipId}
 PATCH /api/v1/organisations/{organisationId}/memberships/{membershipId}
 POST  /api/v1/organisations/{organisationId}/memberships/{membershipId}/suspend
 POST  /api/v1/organisations/{organisationId}/memberships/{membershipId}/end
+GET   /api/v1/organisations/memberships/by-user/{userId}
 ```
+
+The by-user read is a paged account-administration view owned by Organisation.
+It requires the global Authentication `ADMIN` or `SUPER_ADMIN` role together with `USER:VIEW`;
+an `ORG_ADMIN` membership alone does not grant it. The response contains organisation identity,
+name/type and membership role/status/dates, with no learner profile or private content.
+`page` defaults to 0 and `size` defaults to 20 (maximum 100). The response includes `content`,
+`totalElements`, `page` and `totalPages`, ordered newest membership first.
 
 ---
 
@@ -250,6 +262,19 @@ GET /api/v1/organisations/{organisationId}/subject-offerings
 POST /api/v1/organisations/{organisationId}/enrolments
 GET  /api/v1/organisations/{organisationId}/enrolments
 ```
+
+Implemented in Phase 6 slice 5 (CHG-046), with additions SR-ORG-004 needs:
+
+```text
+POST /api/v1/organisations/{organisationId}/classes
+GET  /api/v1/organisations/{organisationId}/educator-assignments
+POST /api/v1/organisations/{organisationId}/educator-assignments
+```
+
+Academic years, streams and subject offerings followed in Phase 6 slice 7 (CHG-048), each with an
+admin-only POST beside the documented GET (`POST /academic-years`, `POST /streams`,
+`POST /subject-offerings`); `POST /classes` accepts `academicYearId` and `POST /enrolments`
+accepts `streamId`.
 
 ---
 
@@ -355,6 +380,8 @@ POST /api/v1/learning/goals
 
 GET  /api/v1/learning/practice-sets
 POST /api/v1/learning/practice-sets/{practiceSetId}/attempts
+GET  /api/v1/learning/practice-attempts
+GET  /api/v1/learning/practice-attempts/{attemptId}
 POST /api/v1/learning/practice-attempts/{attemptId}/responses
 POST /api/v1/learning/practice-attempts/{attemptId}/complete
 
@@ -368,6 +395,11 @@ POST /api/v1/learning/study-groups/{groupId}/members
 ```
 
 Practice, revision, and study groups remain modules in Learning rather than separate services.
+
+CHG-017 refines practice history/resume with owner-only attempt list/detail reads (FR-080).
+List reads are bounded and may filter by practice set. Ownership and completion scores are derived
+on the server; client identity/context/score fields are not accepted. Practice permits retry and
+educational feedback; it does not publish official Assessment results.
 
 ---
 
@@ -487,6 +519,13 @@ GET /api/v1/audit/events/{eventId}
 
 Audit access must be highly restricted.
 
+The event list requires `AUDIT:VIEW`. Optional `fromDate` and `toDate` parameters
+use YYYY-MM-DD and include the entire UTC calendar day of each boundary.
+Either bound can be omitted. Invalid dates or reversed bounds return HTTP 400.
+The service applies dates to event occurrence time together with `category`,
+`eventType`, `targetId` and `organisationId` before ordering newest first and
+applying `limit` (1–100, default 50) and `offset` (default 0).
+
 ---
 
 # 26. Future Laboratory API
@@ -575,7 +614,7 @@ Next.js
   ↓
 API Gateway
   ↓
-Assessment Service
+Assessment module in Learning Service
   ↓
 AssessmentMarked
   ↓
@@ -716,7 +755,7 @@ Avoid vague names such as `DataChanged`.
   "eventType": "AssessmentMarked",
   "eventVersion": 1,
   "occurredAt": "2026-09-30T12:00:00Z",
-  "producer": "assessment-service",
+  "producer": "learning-service",
   "correlationId": "corr-456",
   "payload": {}
 }
@@ -732,7 +771,7 @@ The authoritative owner publishes the event.
 learner-service       → LearnerCreated
 organisation-service  → MembershipCreated
 learning-service      → PracticeCompleted
-assessment-service    → AssessmentMarked
+learning-service / assessment module    → AssessmentMarked
 subscription-service  → EntitlementGranted
 laboratory-service    → ExperimentCompleted
 ```
@@ -1045,6 +1084,16 @@ Kafka
 
 ---
 
+Implemented in Phase 6 slice 6 (CHG-047): the same `POST /api/v1/learning/activities` with
+`learnerId`, `conceptId` and exactly one of `organisationId` / `coachRelationshipId`, requiring
+`LEARNING:ASSIGN` plus the relationship and subject scope, and an educator-side list:
+
+```text
+GET /api/v1/learning/activities/assigned
+```
+
+---
+
 # 52. Example Workflow — Coaching Assignment
 
 ```text
@@ -1068,7 +1117,7 @@ Learner
   ↓
 Submit Assessment
   ↓
-Assessment Service
+Assessment module in Learning Service
   ↓
 SubmissionCompleted
   ↓
@@ -1233,7 +1282,7 @@ APIs must therefore use explicit organisation or relationship identifiers whenev
 Prohibited:
 
 ```text
-Learning Service → SQL → curriculum_schema
+Learning Service → SQL → knowledge_schema
 ```
 
 Prohibited:

@@ -9,6 +9,10 @@
 **Architecture Style:** Domain-oriented, event-driven microservices with cohesive internal modules  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -191,10 +195,10 @@ No organisation owns the learner's entire educational existence.
 
 4. `learner-service`
 5. `organisation-service`
-6. `curriculum-service`
-7. `library-service`
+6. `knowledge-service / curriculum module`
+7. `knowledge-service / library module`
 8. `learning-service`
-9. `assessment-service`
+9. `learning-service / assessment module`
 10. `learner-progress-service`
 
 ## Supporting Services
@@ -224,10 +228,10 @@ The Virtual Laboratory exists in the target topology but may remain undeployed d
 | Authentication Service | Identity, credentials, authentication, roles and permissions |
 | Learner Service | Persistent learner profile |
 | Organisation Service | Educational organisations, memberships and coaching relationships |
-| Curriculum Service | Curriculum and knowledge structure |
-| Library Service | Educational resources and reading |
+| Curriculum module in Knowledge Service | Curriculum and knowledge structure |
+| Library module in Knowledge Service | Educational resources and reading |
 | Learning Service | Learning process, activities, practice and revision |
-| Assessment Service | Questions, assessments, submissions and formal performance |
+| Assessment module in Learning Service | Questions, assessments, submissions and formal performance |
 | Learner Progress Service | Evidence, progress, gaps and recommendations |
 | AI Service | AI-assisted learning |
 | Notification Service | Notifications and delivery |
@@ -683,7 +687,7 @@ Organisation A
 └── Chemistry
 ```
 
-Curriculum Service remains the owner of the subject/knowledge definition.
+Curriculum module in Knowledge Service remains the owner of the subject/knowledge definition.
 
 Organisation Service owns only the fact that the organisation offers it.
 
@@ -791,12 +795,12 @@ is the broader technical boundary.
 
 ---
 
-# 33. Curriculum Service
+# 33. Curriculum module in Knowledge Service
 
 ## 33.1 Service
 
 ```text
-curriculum-service
+knowledge-service / curriculum module
 ```
 
 ## 33.2 Purpose
@@ -812,7 +816,7 @@ It answers:
 # 34. Curriculum Modules
 
 ```text
-Curriculum Service
+Curriculum module in Knowledge Service
 │
 ├── Curriculum Framework Module
 ├── Education Level Module
@@ -926,12 +930,12 @@ There is no initial need for a separate curriculum-governance service.
 
 ---
 
-# 41. Library Service
+# 41. Library module in Knowledge Service
 
 ## 41.1 Service
 
 ```text
-library-service
+knowledge-service / library module
 ```
 
 ## 41.2 Purpose
@@ -943,7 +947,7 @@ Owns educational resources and the direct learner interaction with those resourc
 # 42. Library Modules
 
 ```text
-Library Service
+Library module in Knowledge Service
 │
 ├── Catalogue Module
 ├── Resource Module
@@ -1364,12 +1368,12 @@ Study-group private access must remain scoped.
 
 ---
 
-# 69. Assessment Service
+# 69. Assessment module in Learning Service
 
 ## 69.1 Service
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 ## 69.2 Purpose
@@ -1385,7 +1389,7 @@ It answers:
 # 70. Assessment Modules
 
 ```text
-Assessment Service
+Assessment module in Learning Service
 │
 ├── Question Bank Module
 ├── Question Module
@@ -1807,9 +1811,8 @@ It does not calculate the authoritative scientific result.
 AI must not directly read:
 
 ```text
-curriculum_schema
-library_schema
-assessment_schema
+knowledge_schema
+learning_schema
 learner_progress_schema
 laboratory_schema
 ```
@@ -2277,13 +2280,13 @@ Content governance is conceptually cross-cutting but remains implemented within 
 Example:
 
 ```text
-Curriculum Service
+Curriculum module in Knowledge Service
   └── Governance
 
-Library Service
+Library module in Knowledge Service
   └── Governance
 
-Assessment Service
+Assessment module in Learning Service
   └── Governance
 
 Laboratory Service
@@ -2301,7 +2304,7 @@ Backend business services communicate through Kafka events.
 Example:
 
 ```text
-Assessment Service
+Assessment module in Learning Service
         ↓
 AssessmentMarked
         ↓
@@ -2322,13 +2325,13 @@ Examples:
 Organisation Service
    → MembershipCreated
 
-Library Service
+Library module in Knowledge Service
    → ResourcePublished
 
 Learning Service
    → PracticeCompleted
 
-Assessment Service
+Assessment module in Learning Service
    → AssessmentMarked
 
 Laboratory Service
@@ -2449,7 +2452,7 @@ Next.js
   ↓
 API Gateway
   ↓
-Library Service
+Library module in Knowledge Service
 ```
 
 ## Practice
@@ -2469,7 +2472,7 @@ Next.js
   ↓
 API Gateway
   ↓
-Assessment Service
+Assessment module in Learning Service
 ```
 
 ## Progress
@@ -2539,11 +2542,11 @@ Example:
 ```text
 Learner chooses Algebra
        ↓
-Curriculum Service
+Curriculum module in Knowledge Service
        ↓
 Relevant Resources
        ↓
-Library Service
+Library module in Knowledge Service
        ↓
 Learning Activity
        ↓
@@ -2727,7 +2730,7 @@ learning_schema.activity.concept_id
        ↓
 FOREIGN KEY
        ↓
-curriculum_schema.concept
+knowledge_schema.concept
 ```
 
 The reference is logical only.
@@ -2947,15 +2950,15 @@ discovery-service
 authentication-service
 learner-service
 organisation-service
-curriculum-service
-library-service
+knowledge-service / curriculum module
+knowledge-service / library module
 learning-service
 ```
 
 Then progressively add:
 
 ```text
-assessment-service
+learning-service / assessment module
 learner-progress-service
 ai-service
 notification-service
@@ -3164,3 +3167,22 @@ The final principle is:
 > Audit preserves accountability.**
 
 These services together form one learner-centred platform while maintaining clear ownership, modularity and future extensibility.
+## Current deployment and module map (CHG-019)
+
+```text
+learner-service
+knowledge-service
+  curriculum (published structure and relationships)
+  library (resources, content, reader state and private notes)
+learning-service
+  learning (goals, activities, practice, feedback and revision)
+  assessment (question versions, formal lifecycle and authoritative results)
+```
+
+The existing layered packages remain within each module. Shared deployment infrastructure may
+provide authentication, persistence transactions and telemetry; it does not transfer domain authority.
+Modules communicate through explicit application interfaces when required. They do not import
+another module's repositories or write its tables. Local ACID transactions are preferred to artificial
+internal Kafka hops. External domain events retain outbox, envelope and idempotency guarantees.
+Future extraction is conditional on independent scale, security, ownership, availability or deployment
+needs and requires approval. Learner, Authentication and future domains are not consolidated here.

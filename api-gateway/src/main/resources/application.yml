@@ -66,12 +66,34 @@ resilience4j:
         baseConfig: default
       learningCB:
         baseConfig: default
+      progressCB:
+        baseConfig: default
+      aiCB:
+        baseConfig: default
+      organisationCB:
+        baseConfig: default
       notificationCB:
+        baseConfig: default
+      auditCB:
+        baseConfig: default
+      analyticsCB:
+        baseConfig: default
+      laboratoryCB:
+        baseConfig: default
+      laboratoryAiCB:
         baseConfig: default
   timelimiter:
     configs:
       default:
         timeoutDuration: ${CB_TIMEOUT_DURATION:10s}
+    instances:
+      # AI answers come from a model (cloud or a local CPU model) and can take tens of seconds.
+      # ai-service's own provider timeout is shorter, so it degrades honestly before this fires.
+      aiCB:
+        timeoutDuration: ${CB_AI_TIMEOUT_DURATION:110s}
+      # ADR 0008: Laboratory's own limit is shorter, so it degrades honestly before this fires.
+      laboratoryAiCB:
+        timeoutDuration: ${CB_AI_TIMEOUT_DURATION:110s}
 
 eureka:
   client:
@@ -113,9 +135,9 @@ springdoc:
         url: /api/v1/auth/v3/api-docs
       - name: learner-service
         url: /api/v1/learners/v3/api-docs
-      - name: curriculum-service
+      - name: Curriculum
         url: /api/v1/curriculum/v3/api-docs
-      - name: library-service
+      - name: Library
         url: /api/v1/library/v3/api-docs
       # - name: notification-service
       #   url: /api/v1/notifications/v3/api-docs

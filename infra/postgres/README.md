@@ -1,16 +1,24 @@
 # Service database permissions
 
 Implements the existing schema-per-service architecture and RISK-016 correction, supporting
-SR-DATA-001. The physical database remains `education_platform_db`; only the five active domains
+SR-DATA-001. The physical database remains `education_platform_db`; only the six active services
 are provisioned. No domain table definition is introduced by this infrastructure step.
 
 | Runtime service | Database login / schema owner | Owned schema | Injected password |
 |---|---|---|---|
 | Authentication | `authentication_service_db_user` | `identity_schema` | `AUTH_DB_PASSWORD` |
 | Learner | `learner_service_db_user` | `learner_schema` | `LEARNER_DB_PASSWORD` |
-| Curriculum | `curriculum_service_db_user` | `curriculum_schema` | `CURRICULUM_DB_PASSWORD` |
-| Library | `library_service_db_user` | `library_schema` | `LIBRARY_DB_PASSWORD` |
+| Knowledge | `knowledge_service_db_user` | `knowledge_schema` | `KNOWLEDGE_DB_PASSWORD` |
 | Learning | `learning_service_db_user` | `learning_schema` | `LEARNING_DB_PASSWORD` |
+| Learner Progress | `learner_progress_service_db_user` | `learner_progress_schema` | `LEARNER_PROGRESS_DB_PASSWORD` |
+| AI | `ai_service_db_user` | `ai_schema` | `AI_DB_PASSWORD` |
+
+The `pgvector` extension (ADR 0005) is installed once into `public` (the conventional,
+un-scoped location — its own operator/cast functions would otherwise trip the "unexpected
+service objects" ownership guard if installed inside a managed schema), and `ai_service_db_user`
+is granted bare `USAGE` on `public` so its own migrations can reference `public.vector(...)` by
+qualified name. No other role receives this grant, and no table/sequence/function access on
+`public` is granted to anyone — `public` has no tables.
 
 Populate the distinct password variables in ignored `.env` alongside the existing JWT secret;
 the example file deliberately leaves them empty. `POSTGRES_ADMIN_PASSWORD` is required only for
@@ -77,3 +85,32 @@ Use `scripts/verification/database-schema-isolation.ps1` for the retained local 
 successful provisioning and service recreation. Its disposable DDL/CRUD probes are rolled back;
 it prints no passwords or domain row contents. The phase note distinguishes disposable-test
 evidence, retained-stack evidence, and remaining deployment limits.
+# Knowledge consolidation cutover (CHG-019 / ADR 0002)
+
+Active application ownership is Authentication/identity_schema, Learner/learner_schema,
+Knowledge/knowledge_schema and Learning/learning_schema. Legacy Curriculum/Library roles are kept
+with NOLOGIN solely for rollback; restoring their login must be an explicit rollback step.
+
+1. Stop the previous Curriculum and Library writers/consumer. Preserve their containers until the
+   replacement passes verification. Do not remove volumes. Take a private `pg_dump -Fc` backup and
+   verify it can restore into a disposable database.
+2. Capture `scripts/verification/knowledge-retention.sql` output as the administrator. It emits only
+   table counts and sorted row hashes, including both original Flyway histories.
+3. Rehearse provisioning on a disposable restored copy. `provision-service-users.sh` now requires
+   KNOWLEDGE_DB_PASSWORD instead of separate Curriculum/Library runtime passwords. It invokes
+   `consolidate-knowledge.sql` inside its transaction after creating the restricted Knowledge role.
+4. The migration takes bounded exclusive table locks, rejects unexpected/mixed objects, moves
+   tables/indexes/owned sequences without copying rows, renames only Flyway history tables/indexes,
+   and transfers ownership. Applied migration SQL/checksums are immutable. Empty old schemas remain
+   as rollback evidence; old roles have no access to moved tables. No destructive reset or repair.
+5. Repeat the retention probe immediately after provisioning and require identical output. Start
+   Knowledge; both histories must validate, services register and Gateway browse/reader APIs pass.
+   Only then retire the old containers. Re-run provisioning and schema-isolation probes.
+6. If the guarded transaction fails it rolls back. If application validation fails after commit,
+   keep writers stopped and investigate before retrying. A rollback before new writes can reverse
+   each table move/history rename and restore the recorded original owners; verify against the
+   before hashes. Never restore a snapshot over newer writes without reconciliation/owner approval.
+
+Backup evidence must remain ignored and private. Fresh installs run the preserved module migrations
+directly in knowledge_schema. Assessment was never deployed separately and uses Learning V5.
+

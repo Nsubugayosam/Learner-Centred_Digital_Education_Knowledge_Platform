@@ -866,7 +866,7 @@ Experiments may reference approved:
 - preparation resources;
 - revision resources.
 
-Resource ownership remains with Library Service.
+Resource ownership remains with Library module in Knowledge Service.
 
 ---
 
@@ -1088,7 +1088,7 @@ Laboratory produces practical evidence.
 Learner Progress interprets global progress.
 
 ### BR-LAB-012
-Formal assessment remains authoritative in Assessment Service.
+Formal assessment remains authoritative in Assessment module in Learning Service.
 
 ### BR-LAB-013
 Educator access follows valid relationships and scope.

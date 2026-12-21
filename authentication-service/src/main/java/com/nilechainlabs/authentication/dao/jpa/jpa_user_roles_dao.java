@@ -18,6 +18,7 @@ public class jpa_user_roles_dao implements user_roles_dao {
     @Override public Optional<user_roles> findById(UUID id) { return repository.findById(id); }
     @Override public List<user_roles> findAll() { return repository.findAllByOrderByAssignedAtDesc(); }
     @Override public List<user_roles> findByUserId(UUID userId) { return repository.findByUserId(userId); }
+    @Override public List<user_roles> findByRoleId(UUID roleId) { return repository.findByRoleId(roleId); }
     @Override public user_roles save(user_roles entity) { return repository.save(entity); }
     @Override public void deleteById(UUID id) { repository.deleteById(id); }
     @Override public void deleteByUserId(UUID userId) { repository.deleteByUserId(userId); }

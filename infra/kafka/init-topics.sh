@@ -17,13 +17,20 @@ MANIFEST="${KAFKA_TOPICS_MANIFEST:-/kafka-topics/topics.conf}"
 
 echo "Provisioning education platform Kafka topics on ${BOOTSTRAP_SERVER} from ${MANIFEST}..."
 
-grep -v '^\s*#' "$MANIFEST" | grep -v '^\s*$' | while IFS=: read -r topic partitions replication; do
-  echo "  - ${topic} (partitions=${partitions}, replication-factor=${replication})"
+grep -v '^\s*#' "$MANIFEST" | grep -v '^\s*$' | while IFS=: read -r topic partitions replication retention; do
+  echo "  - ${topic} (partitions=${partitions}, replication-factor=${replication}, retention-ms=${retention:-default})"
   /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$BOOTSTRAP_SERVER" \
     --create --if-not-exists \
     --topic "$topic" \
     --partitions "$partitions" \
     --replication-factor "$replication"
+  # --create --if-not-exists leaves an existing topic untouched, so retention is applied with an
+  # idempotent alter that also corrects topics created before the setting existed (CHG-068).
+  if [ -n "${retention:-}" ]; then
+    /opt/kafka/bin/kafka-configs.sh --bootstrap-server "$BOOTSTRAP_SERVER" \
+      --alter --entity-type topics --entity-name "$topic" \
+      --add-config "retention.ms=${retention},segment.ms=${retention}"
+  fi
 done
 
 echo "Done. Current topics on ${BOOTSTRAP_SERVER}:"

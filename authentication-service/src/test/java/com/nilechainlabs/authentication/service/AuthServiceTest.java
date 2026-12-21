@@ -7,6 +7,10 @@ import com.nilechainlabs.authentication.events.AccountLockedEvent;
 import com.nilechainlabs.authentication.events.NotificationRequestedEvent;
 import com.nilechainlabs.authentication.config.JwtUtils;
 import com.nilechainlabs.authentication.model.login_history;
+import com.nilechainlabs.authentication.model.permissions;
+import com.nilechainlabs.authentication.model.role_permissions;
+import com.nilechainlabs.authentication.model.roles;
+import com.nilechainlabs.authentication.model.user_roles;
 import com.nilechainlabs.authentication.model.users;
 import com.nilechainlabs.authentication.repository.roles_repository;
 import com.nilechainlabs.authentication.repository.users_repository;
@@ -340,5 +344,46 @@ class AuthServiceTest {
 
         assertThat(result.get("userId")).isEqualTo(userId.toString());
         assertThat(result.get("username")).isEqualTo("user1");
+    }
+
+    @Test
+    void validateJwtTokenRejectsPermissionsRevokedSinceIssue() {
+        UUID userId = activeUser.getId();
+        UUID roleId = UUID.randomUUID();
+        stubTokenClaimsFor(userId);
+        when(usersRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(userRoleService.findByUserId(userId)).thenReturn(List.of(
+                user_roles.builder().userId(userId).roleId(roleId).build()));
+        when(rolesRepository.findById(roleId)).thenReturn(Optional.of(
+                roles.builder().id(roleId).roleName("REVIEWER").status("ACTIVE").build()));
+        when(jwtUtils.getRolesFromJwtToken("token")).thenReturn(List.of("REVIEWER"));
+        when(jwtUtils.getAuthoritiesFromJwtToken("token")).thenReturn(List.of("ROLE:ASSIGN"));
+
+        assertThatThrownBy(() -> authService.validateJwtToken("token"))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class)
+                .hasMessageContaining("sign in again");
+    }
+
+    @Test
+    void validateJwtTokenUsesCurrentActiveRoleAndPermissionSet() {
+        UUID userId = activeUser.getId();
+        UUID roleId = UUID.randomUUID();
+        UUID permissionId = UUID.randomUUID();
+        stubTokenClaimsFor(userId);
+        when(usersRepository.findById(userId)).thenReturn(Optional.of(activeUser));
+        when(userRoleService.findByUserId(userId)).thenReturn(List.of(
+                user_roles.builder().userId(userId).roleId(roleId).build()));
+        when(rolesRepository.findById(roleId)).thenReturn(Optional.of(
+                roles.builder().id(roleId).roleName("REVIEWER").status("ACTIVE").build()));
+        when(rolePermissionService.findByRoleId(roleId)).thenReturn(List.of(
+                role_permissions.builder().roleId(roleId).permissionId(permissionId).build()));
+        when(permissionService.findById(permissionId)).thenReturn(Optional.of(
+                permissions.builder().id(permissionId).resource("USER").action("VIEW").build()));
+        when(jwtUtils.getRolesFromJwtToken("token")).thenReturn(List.of("REVIEWER"));
+        when(jwtUtils.getAuthoritiesFromJwtToken("token")).thenReturn(List.of("USER:VIEW"));
+
+        Map<?, ?> result = authService.validateJwtToken("token");
+        assertThat(result.get("roles")).isEqualTo(List.of("REVIEWER"));
+        assertThat(result.get("authorities")).isEqualTo(List.of("USER:VIEW"));
     }
 }

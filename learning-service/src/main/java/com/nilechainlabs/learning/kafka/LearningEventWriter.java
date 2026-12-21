@@ -35,6 +35,13 @@ public class LearningEventWriter {
   @Transactional(propagation = Propagation.MANDATORY)
   public void activity(String type, UUID activityId, Instant occurredAt,
       Map<String, Object> payload) {
+    fact(type, "LearningActivity", activityId, occurredAt, payload);
+  }
+
+  /** Writes a domain-owned aggregate fact; callers supply only predefined event metadata. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void fact(String type, String aggregateType, UUID aggregateId, Instant occurredAt,
+      Map<String, Object> payload) {
     UUID eventId = UUID.randomUUID();
     String correlation = MDC.get("correlationId");
     if (correlation == null || !correlation.matches("[A-Za-z0-9._-]{1,128}")) {
@@ -47,8 +54,8 @@ public class LearningEventWriter {
     envelope.put("occurredAt", occurredAt.toString());
     envelope.put("producer", "learning-service");
     envelope.put("correlationId", correlation);
-    envelope.put("aggregateType", "LearningActivity");
-    envelope.put("aggregateId", activityId);
+    envelope.put("aggregateType", aggregateType);
+    envelope.put("aggregateId", aggregateId);
     envelope.put("payload", payload);
     Tracer tracer = tracers.getIfAvailable();
     Span span = tracer == null ? null : tracer.currentSpan();
@@ -59,7 +66,7 @@ public class LearningEventWriter {
           INSERT INTO outbox_events
             (event_id, topic, partition_key, event_type, envelope, traceparent)
           VALUES (?, ?, ?, ?, CAST(? AS jsonb), ?)
-          """, eventId, TOPIC, activityId.toString(), type,
+          """, eventId, TOPIC, aggregateId.toString(), type,
           mapper.writeValueAsString(envelope), traceparent);
     } catch (JsonProcessingException failure) {
       throw new IllegalStateException("Cannot serialize learning publication intent", failure);

@@ -16,6 +16,7 @@ import java.util.UUID;
 public class jpa_roles_dao implements roles_dao {
     private final roles_repository repository;
     @Override public Optional<roles> findById(UUID id) { return repository.findById(id); }
+    @Override public Optional<roles> findByIdForUpdate(UUID id) { return repository.findByIdForUpdate(id); }
     @Override public List<roles> findAll() { return repository.findAllByOrderByCreatedAtDesc(); }
     @Override public roles save(roles entity) { return repository.save(entity); }
     @Override public void deleteById(UUID id) { repository.deleteById(id); }

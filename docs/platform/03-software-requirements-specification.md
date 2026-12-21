@@ -10,6 +10,10 @@
 **Current Scope:** Core Education Platform  
 **Future Integrated Extension:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Introduction
@@ -1703,10 +1707,8 @@ education_platform_db
 │
 ├── identity_schema
 ├── organisation_schema / school-related schema
-├── curriculum_schema
-├── library_schema
+├── knowledge_schema
 ├── learning_schema
-├── assessment_schema
 ├── learner_progress_schema
 ├── notification_schema
 ├── analytics_schema

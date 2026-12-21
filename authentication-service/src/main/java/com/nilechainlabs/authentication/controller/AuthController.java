@@ -334,16 +334,26 @@ public class AuthController {
     // Users
     // ============================
 
+    @GetMapping("/me/access")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Map<String, Object>> currentAccess() {
+        UUID id = RequestContext.getRequiredUserId();
+        return userService.findById(id)
+                .map(user -> ResponseEntity.ok(Map.<String, Object>of("roles",
+                        userService.toEnrichedResponse(user).getRoles().stream()
+                                .map(role -> role.getRoleName()).toList())))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping("/users")
     @PreAuthorize("hasAuthority('USER:CREATE')")
     public ResponseEntity<?> createUser(@RequestBody UserRequest request) {
         try {
-            if (request.getCreatedBy() == null) {
-                UUID userId = RequestContext.getUserId();
-                request.setCreatedBy(userId);
-            }
+            request.setCreatedBy(RequestContext.getRequiredUserId());
             users created = userService.create(request);
             return ResponseEntity.status(HttpStatus.CREATED).body(userService.toEnrichedResponse(created));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (RuntimeException e) {
@@ -448,8 +458,11 @@ public class AuthController {
     @PreAuthorize("hasAuthority('USER:UPDATE')")
     public ResponseEntity<?> updateUser(@PathVariable UUID id, @RequestBody UserRequest request) {
         try {
+            request.setUpdatedBy(RequestContext.getRequiredUserId());
             users updated = userService.update(id, request);
             return ResponseEntity.ok(userService.toEnrichedResponse(updated));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (RuntimeException e) {
@@ -491,13 +504,14 @@ public class AuthController {
     // ============================
 
     @PostMapping("/roles")
-    @PreAuthorize("hasAuthority('ROLE:CREATE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:CREATE')")
     public ResponseEntity<roles> createRole(@RequestBody RoleRequest request) {
+        request.setCreatedBy(RequestContext.getRequiredUserId());
         return ResponseEntity.status(HttpStatus.CREATED).body(roleService.create(request));
     }
 
     @PostMapping("/roles/{id}/status")
-    @PreAuthorize("hasAnyAuthority('ROLE:UPDATE', 'ROLE:MANAGE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAnyAuthority('ROLE:UPDATE', 'ROLE:MANAGE')")
     public ResponseEntity<?> changeRoleStatus(@PathVariable UUID id, @RequestBody ChangeStatusRequest request) {
         try {
             roles updated = roleService.changeStatus(id, request.status(), request.reason(),
@@ -513,7 +527,7 @@ public class AuthController {
     }
 
     @PostMapping("/roles/{id}/clone")
-    @PreAuthorize("hasAuthority('ROLE:CREATE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:CREATE')")
     public ResponseEntity<?> cloneRole(@PathVariable UUID id, @RequestBody CloneRoleRequest request) {
         try {
             roles cloned = roleService.clone(id, request.roleName(), RequestContext.getUserId());
@@ -548,24 +562,35 @@ public class AuthController {
     }
 
     @PutMapping("/roles/{id}")
-    @PreAuthorize("hasAuthority('ROLE:UPDATE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:UPDATE')")
     public ResponseEntity<roles> updateRole(@PathVariable UUID id, @RequestBody RoleRequest request) {
+        request.setUpdatedBy(RequestContext.getRequiredUserId());
         return ResponseEntity.ok(roleService.update(id, request));
     }
 
     @DeleteMapping("/roles/{id}")
-    @PreAuthorize("hasAuthority('ROLE:MANAGE')")
-    public ResponseEntity<Void> deleteRole(@PathVariable UUID id) {
-        roleService.deleteById(id);
-        return ResponseEntity.noContent().build();
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:MANAGE')")
+    public ResponseEntity<?> deleteRole(@PathVariable UUID id, @RequestBody DeleteRoleRequest request) {
+        try {
+            roleService.deleteById(id, request.reason(), RequestContext.getRequiredUserId());
+            return ResponseEntity.noContent().build();
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+        }
     }
+
+    record DeleteRoleRequest(String reason) {}
 
     // ============================
     // Permissions
     // ============================
 
     @PostMapping("/permissions")
-    @PreAuthorize("hasAuthority('PERMISSION:MANAGE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('PERMISSION:MANAGE')")
     public ResponseEntity<permissions> createPermission(@RequestBody permissions entity) {
         return ResponseEntity.status(HttpStatus.CREATED).body(permissionService.create(entity));
     }
@@ -585,13 +610,13 @@ public class AuthController {
     }
 
     @PutMapping("/permissions/{id}")
-    @PreAuthorize("hasAuthority('PERMISSION:MANAGE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('PERMISSION:MANAGE')")
     public ResponseEntity<permissions> updatePermission(@PathVariable UUID id, @RequestBody permissions entity) {
         return ResponseEntity.ok(permissionService.update(id, entity));
     }
 
     @DeleteMapping("/permissions/{id}")
-    @PreAuthorize("hasAuthority('PERMISSION:MANAGE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('PERMISSION:MANAGE')")
     public ResponseEntity<Void> deletePermission(@PathVariable UUID id) {
         permissionService.deleteById(id);
         return ResponseEntity.noContent().build();
@@ -602,7 +627,7 @@ public class AuthController {
     // ============================
 
     @PostMapping("/role-permissions")
-    @PreAuthorize("hasAuthority('ROLE:MANAGE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:MANAGE')")
     public ResponseEntity<role_permissions> createRolePermission(@RequestBody role_permissions entity) {
         return ResponseEntity.status(HttpStatus.CREATED).body(rolePermissionService.create(entity));
     }
@@ -626,7 +651,7 @@ public class AuthController {
     }
 
     @DeleteMapping("/role-permissions/{id}")
-    @PreAuthorize("hasAuthority('ROLE:MANAGE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:MANAGE')")
     public ResponseEntity<Void> deleteRolePermission(@PathVariable UUID id) {
         rolePermissionService.deleteById(id);
         return ResponseEntity.noContent().build();
@@ -637,7 +662,7 @@ public class AuthController {
     // ============================
 
     @PostMapping("/user-roles")
-    @PreAuthorize("hasAuthority('ROLE:ASSIGN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:ASSIGN')")
     public ResponseEntity<user_roles> createUserRole(@RequestBody user_roles entity) {
         return ResponseEntity.status(HttpStatus.CREATED).body(userRoleService.create(entity));
     }
@@ -661,7 +686,7 @@ public class AuthController {
     }
 
     @DeleteMapping("/user-roles/{id}")
-    @PreAuthorize("hasAuthority('ROLE:ASSIGN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('ROLE:ASSIGN')")
     public ResponseEntity<Void> deleteUserRole(@PathVariable UUID id) {
         userRoleService.deleteById(id);
         return ResponseEntity.noContent().build();

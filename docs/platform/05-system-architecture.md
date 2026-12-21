@@ -16,6 +16,10 @@
 **Primary Architectural Principle:** Learner-centred rather than institution-centred  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Introduction
@@ -237,11 +241,11 @@ Organisation Service
       │
       └── organisation membership
 
-Curriculum Service
+Curriculum module in Knowledge Service
       │
       └── curriculum / concepts
 
-Library Service
+Library module in Knowledge Service
       │
       └── educational resources
 
@@ -249,7 +253,7 @@ Learning Service
       │
       └── learning activities / practice
 
-Assessment Service
+Assessment module in Learning Service
       │
       └── assessments / submissions
 
@@ -276,10 +280,8 @@ education_platform_db
 ├── identity_schema
 ├── learner_schema
 ├── organisation_schema
-├── curriculum_schema
-├── library_schema
+├── knowledge_schema
 ├── learning_schema
-├── assessment_schema
 ├── learner_progress_schema
 ├── subscription_schema
 ├── notification_schema
@@ -298,7 +300,7 @@ learning-service
        X
        │
        └── SELECT ...
-           FROM library_schema.resource
+           FROM knowledge_schema.resource
 ```
 
 Cross-domain information must use approved integration mechanisms.
@@ -367,7 +369,7 @@ Not every capability becomes a microservice.
 For example:
 
 ```text
-Library Service
+Library module in Knowledge Service
 ├── Catalogue
 ├── Resources
 ├── Reader
@@ -931,12 +933,12 @@ It does not own the learner's platform identity.
 
 ---
 
-# 16. Curriculum Service
+# 16. Curriculum module in Knowledge Service
 
 Service:
 
 ```text
-curriculum-service
+knowledge-service / curriculum module
 ```
 
 Owns:
@@ -981,12 +983,12 @@ but must allow different educational frameworks to use different structures.
 
 ---
 
-# 18. Library Service
+# 18. Library module in Knowledge Service
 
 Service:
 
 ```text
-library-service
+knowledge-service / library module
 ```
 
 Owns educational resources and direct resource interaction.
@@ -994,7 +996,7 @@ Owns educational resources and direct resource interaction.
 Modules may include:
 
 ```text
-Library Service
+Library module in Knowledge Service
 │
 ├── Catalogue
 ├── Resource
@@ -1140,12 +1142,12 @@ There is no initial need for a separate `study-group-service`.
 
 ---
 
-# 24. Assessment Service
+# 24. Assessment module in Learning Service
 
 Service:
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 Owns:
@@ -1840,7 +1842,7 @@ A service may maintain non-authoritative local information consumed from events.
 Example:
 
 ```text
-Curriculum Service
+Curriculum module in Knowledge Service
       ↓
 ConceptPublished
       ↓
@@ -1895,10 +1897,8 @@ education_platform_db
 ├── identity_schema
 ├── learner_schema
 ├── organisation_schema
-├── curriculum_schema
-├── library_schema
+├── knowledge_schema
 ├── learning_schema
-├── assessment_schema
 ├── learner_progress_schema
 ├── subscription_schema
 ├── notification_schema
@@ -1926,8 +1926,8 @@ learning_schema
 and not:
 
 ```text
-library_schema
-assessment_schema
+knowledge_schema
+learning_schema
 ```
 
 This helps enforce architecture rather than relying only on developer discipline.
@@ -1939,7 +1939,7 @@ This helps enforce architecture rather than relying only on developer discipline
 Educational files should be separated from relational metadata.
 
 ```text
-Library Service
+Library module in Knowledge Service
 │
 ├── PostgreSQL
 │     └── resource metadata
@@ -2244,7 +2244,7 @@ Next.js
    ↓
 API Gateway
    ↓
-Assessment Service
+Assessment module in Learning Service
    ↓
 Kafka
    ↓
@@ -2293,7 +2293,7 @@ Cross-service distributed transactions should not be the normal pattern.
 Example:
 
 ```text
-Assessment Service transaction
+Assessment module in Learning Service transaction
 ├── save submission
 ├── save result where applicable
 └── save outbox event
@@ -2335,10 +2335,10 @@ discovery-service
 authentication-service
 learner-service
 organisation-service
-curriculum-service
-library-service
+knowledge-service / curriculum module
+knowledge-service / library module
 learning-service
-assessment-service
+learning-service / assessment module
 learner-progress-service
 ai-service
 notification-service
@@ -2445,9 +2445,9 @@ Avoid:
 ```text
 learning-service
    │
-   ├── SQL → curriculum_schema
-   ├── REST → library-service
-   ├── REST → assessment-service
+   ├── SQL → knowledge_schema
+   ├── REST → knowledge-service / library module
+   ├── REST → learning-service / assessment module
    └── SQL → learner_progress_schema
 ```
 
@@ -2474,10 +2474,10 @@ Local Projection / Business Action
 | Identity & Access | Authentication Service |
 | Learner | Learner Service |
 | Educational Organisation & Relationships | Organisation Service |
-| Knowledge & Curriculum | Curriculum Service |
-| Library & Learning Resources | Library Service |
+| Knowledge & Curriculum | Curriculum module in Knowledge Service |
+| Library & Learning Resources | Library module in Knowledge Service |
 | Learning | Learning Service |
-| Assessment | Assessment Service |
+| Assessment | Assessment module in Learning Service |
 | Learner Intelligence & Progress | Learner Progress Service |
 | AI Learning Assistance | AI Service |
 | Communication & Notification | Notification Service |
@@ -2726,7 +2726,7 @@ No Organisation Service relationship is required for ordinary independent learni
 
 # 91. Knowledge Connections
 
-Curriculum Service may define:
+Curriculum module in Knowledge Service may define:
 
 ```text
 Concept A

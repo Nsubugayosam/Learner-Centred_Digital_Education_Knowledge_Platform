@@ -471,7 +471,7 @@ Add:
 - time limits;
 - attempt limits;
 - trusted evidence;
-- Assessment Service integration.
+- Assessment module in Learning Service integration.
 
 ---
 
@@ -1068,7 +1068,7 @@ without AI becoming scientific authority.
 # 71. Sixth Major Laboratory Milestone
 
 ```text
-Assessment Service
+Assessment module in Learning Service
       +
 Laboratory Attempt
       ↓

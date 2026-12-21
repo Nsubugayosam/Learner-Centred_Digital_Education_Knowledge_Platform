@@ -12,6 +12,10 @@
 **Primary Deployment Goal:** Reliable, secure, independently deployable platform components  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -127,13 +131,13 @@ Learner Service
 
 Organisation Service
 
-Curriculum Service
+Curriculum module in Knowledge Service
 
-Library Service
+Library module in Knowledge Service
 
 Learning Service
 
-Assessment Service
+Assessment module in Learning Service
 
 Learner Progress Service
 
@@ -308,7 +312,7 @@ Example:
 ```text id="infra009"
 authentication-service:1.0.0
 learner-service:1.0.0
-library-service:1.2.0
+knowledge-service:1.2.0
 ai-service:0.8.0
 ```
 
@@ -546,7 +550,7 @@ Examples:
 ```text id="infra019"
 learner-service
 learning-service
-assessment-service
+learning-service / assessment module
 learner-progress-service
 ai-service
 ```
@@ -688,10 +692,8 @@ with schemas:
 identity_schema
 learner_schema
 organisation_schema
-curriculum_schema
-library_schema
+knowledge_schema
 learning_schema
-assessment_schema
 learner_progress_schema
 notification_schema
 analytics_schema
@@ -910,7 +912,7 @@ Services should use individual Kafka identities.
 Example:
 
 ```text id="infra034"
-assessment-service
+learning-service / assessment module
 ```
 
 should authenticate independently from:
@@ -1372,7 +1374,7 @@ Every deployed application should have an identifiable version.
 Example:
 
 ```text id="infra053"
-library-service 1.4.2
+knowledge-service 1.4.2
 ```
 
 This should appear in operational metadata.
@@ -1594,7 +1596,7 @@ CPU/GPU
 
 # 106. Assessment Scaling
 
-During examination periods, Assessment Service may require temporary additional capacity.
+During examination periods, Assessment module in Learning Service may require temporary additional capacity.
 
 ---
 
@@ -2218,8 +2220,8 @@ Eureka
 Authentication Service
 Learner Service
 Organisation Service
-Curriculum Service
-Library Service
+Curriculum module in Knowledge Service
+Library module in Knowledge Service
 Learning Service
 PostgreSQL
 Kafka
@@ -2235,7 +2237,7 @@ This supports the first educational vertical slice.
 Add:
 
 ```text id="infra084"
-Assessment Service
+Assessment module in Learning Service
 Learner Progress Service
 AI Service
 Notification Service

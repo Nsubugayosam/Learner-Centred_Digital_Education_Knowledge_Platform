@@ -171,12 +171,12 @@ Organisation Service
         ▼
 Membership / Teacher / Tutor Scope
 
-Curriculum Service
+Curriculum module in Knowledge Service
         │
         ▼
 Concepts / Learning Outcomes
 
-Library Service
+Library module in Knowledge Service
         │
         ▼
 Supporting Resources
@@ -186,7 +186,7 @@ Learning Service
         ▼
 Learning Activities / Assignments
 
-Assessment Service
+Assessment module in Learning Service
         │
         ▼
 Formal Practical Assessment
@@ -411,7 +411,7 @@ This must remain a first-class scenario.
 
 # 17. Curriculum Integration
 
-Curriculum Service owns:
+Curriculum module in Knowledge Service owns:
 
 - subjects;
 - topics;
@@ -436,7 +436,7 @@ No curriculum duplication should become authoritative inside `laboratory_schema`
 
 # 18. Library Integration
 
-Library Service owns resource metadata and access.
+Library module in Knowledge Service owns resource metadata and access.
 
 Laboratory may link experiments to:
 
@@ -471,7 +471,7 @@ Formal practical assessment spans two domains.
 Responsibility split:
 
 ```text
-Assessment Service
+Assessment module in Learning Service
         ↓
 Assessment Definition
 Policy

@@ -52,7 +52,7 @@ test("independent learner discovers, reads, saves private work and resumes after
     const data = await result.json();
     const processes = data.data?.[0]?.processes ?? {};
     return Object.values(processes).map(process => (process as { serviceName: string }).serviceName);
-  }, { timeout: 30000 }).toEqual(expect.arrayContaining(["api-gateway", "library-service"]));
+  }, { timeout: 30000 }).toEqual(expect.arrayContaining(["api-gateway", "knowledge-service"]));
   await testInfo.attach("reader-trace-id", { body: traceId, contentType: "text/plain" });
   await page.getByRole("button", { name: "Next passage" }).click();
   await expect(page.getByTestId("passage-number")).toContainText("Passage 2 of");

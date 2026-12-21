@@ -9,6 +9,10 @@
 **Related Infrastructure:** API Gateway, Spring Boot Services, Python AI Service, Kafka, PostgreSQL, Object Storage, Future Virtual Laboratory  
 **Primary Principle:** Operational visibility must support reliability and accountability without exposing unnecessary learner data.
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -208,7 +212,7 @@ Next.js
   ↓
 API Gateway
   ↓
-Assessment Service
+Assessment module in Learning Service
   ↓
 PostgreSQL
 ```
@@ -297,7 +301,7 @@ Conceptually:
 {
   "timestamp": "...",
   "level": "INFO",
-  "service": "assessment-service",
+  "service": "learning-service",
   "correlationId": "corr-123",
   "event": "assessment_submitted",
   "assessmentId": "ASM-1",
@@ -509,7 +513,7 @@ They should not be confused.
 Example technical:
 
 ```text id="obs022"
-assessment_service_request_latency
+assessment_module_request_latency
 ```
 
 Example business:
@@ -601,7 +605,7 @@ AI provider unavailable
 should not make:
 
 ```text id="obs028"
-Library Service
+Library module in Knowledge Service
 ```
 
 unhealthy.
@@ -775,7 +779,7 @@ Example:
 
 ```text id="obs037"
 learning_schema query latency
-assessment_schema transaction failures
+learning_schema transaction failures
 ```
 
 This helps identify the responsible service.
@@ -2408,7 +2412,7 @@ Investigation:
 ```text id="obs122"
 Gateway
   ↓
-Assessment Service
+Assessment module in Learning Service
   ↓
 PostgreSQL
 ```

@@ -44,6 +44,18 @@ public class KafkaConfig {
   @Bean
   public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(
       ConsumerFactory<String, String> consumerFactory, DefaultErrorHandler learnerErrorHandler) {
+    return containerFactory(consumerFactory, learnerErrorHandler);
+  }
+
+  /** Relationship and concept facts for assignment scope; failures go to the source's DLT. */
+  @Bean
+  public ConcurrentKafkaListenerContainerFactory<String, String> accessContainerFactory(
+      ConsumerFactory<String, String> consumerFactory, DefaultErrorHandler accessErrorHandler) {
+    return containerFactory(consumerFactory, accessErrorHandler);
+  }
+
+  private ConcurrentKafkaListenerContainerFactory<String, String> containerFactory(
+      ConsumerFactory<String, String> consumerFactory, DefaultErrorHandler errorHandler) {
     ConcurrentKafkaListenerContainerFactory<String, String> factory =
         new ConcurrentKafkaListenerContainerFactory<>();
     factory.setConsumerFactory(consumerFactory);
@@ -51,7 +63,7 @@ public class KafkaConfig {
     factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
     factory.getContainerProperties().setDeliveryAttemptHeader(true);
     factory.getContainerProperties().setObservationEnabled(true);
-    factory.setCommonErrorHandler(learnerErrorHandler);
+    factory.setCommonErrorHandler(errorHandler);
     return factory;
   }
 }

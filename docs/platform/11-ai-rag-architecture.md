@@ -11,6 +11,10 @@
 **Primary Principle:** AI assists learning but does not own authoritative educational truth  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -522,7 +526,7 @@ This avoids direct database coupling.
 # 19. Example Resource Indexing Flow
 
 ```text id="ai22"
-Library Service
+Library module in Knowledge Service
      ↓
 ResourcePublished
      ↓
@@ -1277,7 +1281,7 @@ AI_EXPLANATION_AFTER_SUBMISSION
 AI_DISABLED
 ```
 
-Assessment Service remains authoritative for the policy.
+Assessment module in Learning Service remains authoritative for the policy.
 
 ---
 
@@ -2948,7 +2952,7 @@ Scientific Results:
 Laboratory simulation, not AI
 
 Formal Grades:
-Assessment Service, not AI
+Assessment module in Learning Service, not AI
 
 Progress:
 Learner Progress Service, not AI

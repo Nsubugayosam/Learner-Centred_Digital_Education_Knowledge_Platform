@@ -1,7 +1,8 @@
 name: CI
 
-# Verify and scan the Phase 0/1 services and the Phase 2 Learning backend.
-# Learning currently has isolated backend tests; the browser job verifies the Phase 1 stack.
+# Verify and scan the Phase 0/1 services, Phase 2 Learning, Phase 3 Assessment, Phase 4
+# Learner Progress backend, and Phase 5's ai-service foundation. The browser job verifies
+# Phase 1 and the independent Phase 2 goal/activity/practice/revision flows.
 
 on:
   push:
@@ -34,7 +35,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { randomBytes } from 'node:crypto';
           import { writeFileSync } from 'node:fs';
-          const names = ['JWT_SECRET', 'POSTGRES_ADMIN_PASSWORD', 'AUTH_DB_PASSWORD', 'LEARNER_DB_PASSWORD', 'CURRICULUM_DB_PASSWORD', 'LIBRARY_DB_PASSWORD', 'LEARNING_DB_PASSWORD', 'OBJECT_STORAGE_ACCESS_KEY', 'OBJECT_STORAGE_SECRET_KEY'];
+          const names = ['JWT_SECRET', 'POSTGRES_ADMIN_PASSWORD', 'AUTH_DB_PASSWORD', 'LEARNER_DB_PASSWORD', 'KNOWLEDGE_DB_PASSWORD', 'LEARNING_DB_PASSWORD', 'LEARNER_PROGRESS_DB_PASSWORD', 'AI_DB_PASSWORD', 'ORGANISATION_DB_PASSWORD', 'NOTIFICATION_DB_PASSWORD', 'AUDIT_DB_PASSWORD', 'ANALYTICS_DB_PASSWORD', 'LABORATORY_DB_PASSWORD', 'OBJECT_STORAGE_ACCESS_KEY', 'OBJECT_STORAGE_SECRET_KEY'];
           writeFileSync('.env', names.map(name => `${name}=${randomBytes(64).toString('hex')}`).join('\n'), { mode: 0o600 });
           NODE
       - name: Start real platform on fresh CI volumes
@@ -43,6 +44,11 @@ jobs:
         working-directory: frontend
         env:
           PLAYWRIGHT_EXTERNAL_SERVER: "true"
+          # Fresh CI volumes use the development bootstrap account. Exercise the
+          # admin-created account setup journey without using any real account credentials.
+          E2E_ADMIN_EMAIL: super.admin1@example.com
+          E2E_ADMIN_PASSWORD: Password123!
+          E2E_GATEWAY_URL: http://127.0.0.1:8080
         run: npm run test:e2e
       - name: Upload browser report
         if: always()
@@ -59,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [discovery-service, authentication-service, api-gateway, learner-service, curriculum-service, library-service, learning-service]
+        service: [discovery-service, authentication-service, api-gateway, learner-service, knowledge-service, learning-service, learner-progress-service, organisation-service, notification-service, audit-service, analytics-service, laboratory-service]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +101,25 @@ jobs:
           path: ${{ matrix.service }}/target/checkstyle-result.xml
           if-no-files-found: ignore
 
+  # ai-service is Python, not Maven — its own job, separate from the Java matrix above.
+  ai-service-build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ai-service/requirements-test.txt
+      - name: Install dependencies
+        working-directory: ai-service
+        run: pip install -r requirements-test.txt
+      - name: Run tests
+        working-directory: ai-service
+        env:
+          JWT_SECRET: ci-only-throwaway-secret-never-used-in-production
+        run: python -m pytest -v
+
   # Builds each service's real Docker image and scans it with Grype (AGENTS.md §50-51). Report-only
   # for now (continue-on-error): establishes the scan as a working, repeatable step; tightening to
   # fail-the-build on critical CVEs is a deliberate follow-up once a baseline has been reviewed —
@@ -103,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [discovery-service, authentication-service, api-gateway, learner-service, curriculum-service, library-service, learning-service]
+        service: [discovery-service, authentication-service, api-gateway, learner-service, knowledge-service, learning-service, learner-progress-service, organisation-service, notification-service, audit-service, analytics-service, laboratory-service, ai-service]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

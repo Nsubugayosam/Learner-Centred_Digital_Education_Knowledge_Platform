@@ -11,6 +11,10 @@
 **Primary Backend Technologies:** Java / Spring Boot and Python  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -158,7 +162,7 @@ Learner
    ↓
 GET /api/v1/library/resources/{id}
    ↓
-Library Service
+Library module in Knowledge Service
    ↓
 Resource returned
 ```
@@ -267,10 +271,10 @@ Examples:
 | `LearnerCreated` | Learner Service |
 | `MembershipCreated` | Organisation Service |
 | `CoachRelationshipCreated` | Organisation Service |
-| `ConceptPublished` | Curriculum Service |
-| `ResourcePublished` | Library Service |
+| `ConceptPublished` | Curriculum module in Knowledge Service |
+| `ResourcePublished` | Library module in Knowledge Service |
 | `PracticeCompleted` | Learning Service |
-| `AssessmentMarked` | Assessment Service |
+| `AssessmentMarked` | Assessment module in Learning Service |
 | `LearningEvidenceRecorded` | Learner Progress Service |
 | `EntitlementGranted` | Subscription Service |
 | `ExperimentCompleted` | Laboratory Service |
@@ -371,7 +375,7 @@ education.assessment.events
 is published by:
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 Other services may consume it.
@@ -522,7 +526,7 @@ Logical producer.
 Example:
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 ---
@@ -1115,7 +1119,7 @@ Services may maintain local projections from events.
 Example:
 
 ```text
-Curriculum Service
+Curriculum module in Knowledge Service
       ↓
 ConceptPublished
       ↓
@@ -1898,7 +1902,7 @@ Example:
   "learnerId": "L123",
   "conceptId": "CONCEPT123",
   "evidenceType": "ASSESSMENT",
-  "sourceService": "assessment-service",
+  "sourceService": "learning-service",
   "sourceReferenceId": "AR123",
   "recordedAt": "..."
 }
@@ -2336,7 +2340,7 @@ Kafka
 ```text
 Learner submits school assessment
         ↓
-Assessment Service
+Assessment module in Learning Service
         ↓
 SubmissionCompleted
         ↓
@@ -2396,7 +2400,7 @@ Consumer lag should be monitored.
 ```text
 Content manager publishes book
         ↓
-Library Service
+Library module in Knowledge Service
         ↓
 ResourcePublished
         ↓
@@ -2568,7 +2572,7 @@ Kafka access should follow least privilege.
 For example:
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 may publish to:
@@ -2793,7 +2797,7 @@ Consumers must process by `eventId` or natural unique source reference.
 
 # 117. Example Event Contract — `AssessmentMarked`
 
-**Owner:** Assessment Service  
+**Owner:** Assessment module in Learning Service  
 **Topic:** `education.assessment.events`  
 **Version:** 1  
 **Partition Key:** `submissionId`
@@ -2927,7 +2931,7 @@ Avoid building flows like:
 Learning Service
    ↓
 Kafka command
-"Assessment Service, please create assessment"
+"Assessment module in Learning Service, please create assessment"
 ```
 
 unless a genuine asynchronous command pattern is intentionally introduced.

@@ -5,9 +5,14 @@ $repository = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $services = @(
     @{ Service = 'authentication-service'; Role = 'authentication_service_db_user'; Schema = 'identity_schema' },
     @{ Service = 'learner-service'; Role = 'learner_service_db_user'; Schema = 'learner_schema' },
-    @{ Service = 'curriculum-service'; Role = 'curriculum_service_db_user'; Schema = 'curriculum_schema' },
-    @{ Service = 'library-service'; Role = 'library_service_db_user'; Schema = 'library_schema' },
-    @{ Service = 'learning-service'; Role = 'learning_service_db_user'; Schema = 'learning_schema' }
+    @{ Service = 'knowledge-service'; Role = 'knowledge_service_db_user'; Schema = 'knowledge_schema' },
+    @{ Service = 'learning-service'; Role = 'learning_service_db_user'; Schema = 'learning_schema' },
+    @{ Service = 'learner-progress-service'; Role = 'learner_progress_service_db_user'; Schema = 'learner_progress_schema' },
+    @{ Service = 'organisation-service'; Role = 'organisation_service_db_user'; Schema = 'organisation_schema' },
+    @{ Service = 'notification-service'; Role = 'notification_service_db_user'; Schema = 'notification_schema' },
+    @{ Service = 'audit-service'; Role = 'audit_service_db_user'; Schema = 'audit_schema' },
+    @{ Service = 'analytics-service'; Role = 'analytics_service_db_user'; Schema = 'analytics_schema' },
+    @{ Service = 'laboratory-service'; Role = 'laboratory_service_db_user'; Schema = 'laboratory_schema' }
 )
 
 # Uses the actual runtime credentials privately. TCP psql requires password authentication;
@@ -51,12 +56,13 @@ foreach ($service in $services) {
 foreach ($service in $services) {
     $table = '__permission_probe_' + [guid]::NewGuid().ToString('N')
     $schema = $service.Schema
+    $history = if ($schema -eq 'knowledge_schema') { 'flyway_curriculum_history' } else { 'flyway_schema_history' }
     $sql = @"
 SELECT 'login=' || current_user;
 SELECT 'elevated=' || (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)::text
   FROM pg_roles WHERE rolname = current_user;
 SELECT 'memberships=' || count(*) FROM pg_auth_members WHERE member = (SELECT oid FROM pg_roles WHERE rolname = current_user);
-SELECT 'failed_migrations=' || count(*) FROM $schema.flyway_schema_history WHERE NOT success;
+SELECT 'failed_migrations=' || count(*) FROM $schema.$history WHERE NOT success;
 BEGIN;
 CREATE TABLE $schema.$table (id BIGSERIAL PRIMARY KEY, marker TEXT);
 INSERT INTO $schema.$table(marker) VALUES ('own');
@@ -76,8 +82,9 @@ ROLLBACK;
     Write-Output "PASS $($service.Service): authenticated own-schema CRUD/sequence; no elevated authority or role memberships"
     foreach ($other in $services) {
         if ($other.Role -eq $service.Role) { continue }
-        Assert-Denied $service "SELECT 1 FROM $($other.Schema).flyway_schema_history LIMIT 1;" "read $($other.Schema)"
-        Assert-Denied $service "UPDATE $($other.Schema).flyway_schema_history SET success = false WHERE false;" "write $($other.Schema)"
+        $otherHistory = if ($other.Schema -eq 'knowledge_schema') { 'flyway_curriculum_history' } else { 'flyway_schema_history' }
+        Assert-Denied $service "SELECT 1 FROM $($other.Schema).$otherHistory LIMIT 1;" "read $($other.Schema)"
+        Assert-Denied $service "UPDATE $($other.Schema).$otherHistory SET success = false WHERE false;" "write $($other.Schema)"
         Assert-Denied $service "BEGIN; CREATE TABLE $($other.Schema).$table (id INTEGER); ROLLBACK;" "DDL $($other.Schema)"
         Assert-Denied $service "SET ROLE $($other.Role);" "role switch to $($other.Role)"
     }
@@ -86,4 +93,6 @@ ROLLBACK;
     Assert-Denied $service 'SET ROLE postgres;' 'administrator role escalation'
     Write-Output "PASS $($service.Service): other-schema reads/writes/DDL, public/schema creation and role escalation denied (42501)"
 }
-Write-Output 'PASS all five runtime database principals enforce the tested schema boundaries; probes rolled back'
+Write-Output 'PASS all runtime database principals enforce the tested schema boundaries; probes rolled back'
+# The final psql denial intentionally exits 3. Do not leak that expected native status to callers.
+exit 0

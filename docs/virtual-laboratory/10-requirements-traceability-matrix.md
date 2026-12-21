@@ -96,7 +96,7 @@ SUPERSEDED
 | BR-LAB-009 | Learners shall be able to make educationally meaningful mistakes. |
 | BR-LAB-010 | Laboratory shall produce practical-learning evidence. |
 | BR-LAB-011 | Learner Progress shall interpret broader learning development. |
-| BR-LAB-012 | Assessment Service shall remain authoritative for formal assessment results. |
+| BR-LAB-012 | Assessment module in Learning Service shall remain authoritative for formal assessment results. |
 | BR-LAB-013 | Educator access shall follow valid educational relationships. |
 | BR-LAB-014 | Virtual Laboratory shall complement physical laboratories. |
 | BR-LAB-015 | Scientific and educational quality shall take priority over experiment quantity. |
@@ -1426,3 +1426,51 @@ Learning Progress
 ```
 
 > **The Virtual Laboratory is complete only when its technical implementation can be traced back to an educational need and its scientific behaviour can be demonstrated to be trustworthy.**
+
+
+---
+
+# 62. Implementation Status (2026-11-09)
+
+Phase 8 slices 1-5: CHG-061 to CHG-071. Status values follow section 3.
+
+**IMPLEMENTED** means the software exists and its own tests pass. **No requirement here is VERIFIED**,
+because verification of an experiment needs scientific and educational review and none has happened
+(RISK-027). Requirements not listed are PLANNED.
+
+| Requirement | Status | Where | Note |
+|---|---|---|---|
+| LAB-SR-001 | IMPLEMENTED | `laboratory-service` security config | JWT from the existing Authentication Service; no credentials of its own |
+| LAB-SR-002 | IMPLEMENTED | `learner_projections`, `CurrentLearner` | Attempts carry the platform `learnerId`; no second learner identity |
+| LAB-SR-003 | IMPLEMENTED | `AttemptService.startForLearner` | No organisation is consulted anywhere in the service |
+| LAB-SR-005 | IMPLEMENTED | `experiment_versions.concept_ids`, `V7__curriculum_concepts_and_notebook.sql`, `StarterCatalogueInitializer` | Linked to starter `Chemistry Foundations` concepts (`30000000-0000-0000-0000-000000000102`..`104`) in `knowledge-service`, with `ConceptPublished` events emitted via `PublicationBackfillService` |
+| LAB-SR-008 | IMPLEMENTED | `ExperimentService.published(subject, conceptId, q)`, `Laboratory.tsx` | Catalogue filters by `subject`, `conceptId`, and search term `q`, and renders concept links (`/concepts/{id}`) |
+| LAB-SR-009 | IMPLEMENTED | `experiments` | |
+| LAB-SR-010 | IMPLEMENTED | `experiment_versions`, `uq_one_published_version` | A published version is immutable; change means a new version |
+| LAB-SR-011 | IMPLEMENTED | `experiment_attempts` | Each attempt pins its experiment version and model version |
+| LAB-SR-029 | IMPLEMENTED | `model_key`, `model_version` on each version | |
+| LAB-SR-030 | IMPLEMENTED | `ScientificModel` | The model is the only source of an outcome |
+| LAB-SR-031 | IMPLEMENTED | `ScientificModel.version()` | |
+| LAB-SR-032 | IMPLEMENTED | model tests | Each model has a test that identical actions give an identical result |
+| LAB-SR-033 | NOT EXERCISED | - | No model uses variability. The requirement applies when one does |
+| LAB-SR-037 | IMPLEMENTED | `observations` | The learner's own words, never placed in an event |
+| LAB-SR-038 | IMPLEMENTED | `observations` vs `ScientificModel.observable` | Stored separately, so they can never be confused |
+| LAB-SR-039 | IMPLEMENTED | `measurements` | Quantity, value and unit, declared by the model through `readings()` |
+| LAB-SR-040 | PARTIAL | `measurements.instrument_value` | What the instrument showed is kept beside what the learner wrote, but no instrument error or precision limit is modelled |
+| LAB-SR-042 | IMPLEMENTED | `experiment_attempts.analysis`, `AttemptService.notebook`, `Bench.tsx` | Learner calculations and analysis stored in the practical notebook; never sent in Kafka events or AI prompts |
+| LAB-SR-043 | IMPLEMENTED | `experiment_attempts.conclusion`, `AttemptService.complete`, `Bench.tsx` | Learner conclusion recorded at completion |
+| LAB-SR-044 | IMPLEMENTED | `experiment_attempts.reflection`, `AttemptService.notebook`, `Bench.tsx` | Learner reflection stored privately in the practical notebook; never sent in Kafka events, logs or AI prompts |
+| LAB-SR-048 | IMPLEMENTED | `AttemptService.startForLearner`, `Bench.tsx` ("Start another attempt") | Learners can start a new attempt on a published experiment after completing one |
+| LAB-SR-049 | IMPLEMENTED | `AttemptService.history`, `GET /api/v1/laboratory/attempts`, `Laboratory.tsx` ("Your attempts") | Learners can view their own historical attempts (newest first, with measurement/observation counts) |
+| LAB-SR-051 | IMPLEMENTED | `practical_evidence` | Completion, measurement and observation counts, with provenance and linked `conceptIds` |
+| LAB-SR-052 | IMPLEMENTED | `ExperimentEvidenceRecorded` to Learner Progress | Recorded unscored, so Progress stays authoritative and the Laboratory cannot assert mastery |
+| LAB-SR-056 | IMPLEMENTED | `AiExplanationClient`, `POST /api/v1/laboratory/attempts/{id}/explain`, `Bench.tsx` | Grounded AI explanation of the scientific model's outcome (`CHG-065`, `ADR 0008`) |
+| LAB-SR-057 | IMPLEMENTED | `ai-service` `/api/v1/ai/laboratory-explain` | Grounded in the experiment's objective, procedure, safety notes and model outcome |
+| LAB-SR-058 | IMPLEMENTED | `AttemptService.explain`, `AiExplanationClient` | AI receives the already-computed model outcome and never alters simulation state or measurements |
+| LAB-SR-060 | IMPLEMENTED | `AiExplanationClient` fallback | Returns an honest `UNAVAILABLE` message when `ai-service` or the model is unavailable without affecting the experiment |
+
+Experiment governance (AGENTS.md 23) is implemented in `governance_decisions` with permission separation
+between review and publication. Its corresponding LAB-SR identifiers have not been mapped one by one.
+
+Not started: guided, practice and assessment modes; educator assignment (LAB-SR-053-055); formal practical
+results (LAB-SR-019, 050); accessibility and scale (LAB-SR-068-074).

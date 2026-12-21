@@ -331,7 +331,24 @@ It does not own the learner profile itself.
 
 # 12. Service Boundaries
 
-Respect documented service ownership.
+Respect documented service and module ownership.
+
+A domain boundary does not automatically require a microservice. Owner-approved CHG-019 / ADR 0002 defines:
+
+```text
+learner-service
+knowledge-service
+  - curriculum module
+  - library module
+learning-service
+  - learning module
+  - assessment module
+```
+
+Do not create curriculum-service, library-service, or assessment-service without an approved future
+architecture change. Keep module authority distinct; use explicit application interfaces and local
+transactions where appropriate, without artificial Kafka hops between co-deployed modules.
+External integration retains the existing Kafka/outbox conventions.
 
 ## Authentication Service
 
@@ -374,7 +391,7 @@ Coaching Relationship
 Relationship Scope
 ```
 
-## Curriculum Service
+## Curriculum module in Knowledge Service
 
 Owns:
 
@@ -389,7 +406,7 @@ Prerequisite
 Concept Relationships
 ```
 
-## Library Service
+## Library module in Knowledge Service
 
 Owns:
 
@@ -425,7 +442,7 @@ Study Group Learning
 Independent Learning
 ```
 
-## Assessment Service
+## Assessment module in Learning Service
 
 Owns:
 
@@ -539,12 +556,12 @@ No activity service should silently declare global mastery.
 
 # 15. Assessment Authority
 
-Assessment Service owns official assessment results.
+Assessment module in Learning Service owns official assessment results.
 
 Do not allow:
 
 ```text
-Learning Service
+Learning/practice module
 AI Service
 Laboratory Service
 ```
@@ -727,10 +744,8 @@ education_platform_db
 ├── identity_schema
 ├── learner_schema
 ├── organisation_schema
-├── curriculum_schema
-├── library_schema
+├── knowledge_schema
 ├── learning_schema
-├── assessment_schema
 ├── learner_progress_schema
 ├── notification_schema
 ├── analytics_schema
@@ -1551,8 +1566,13 @@ Before beginning significant work:
 7. Review open risks.
 8. Review open blockers.
 9. Review relevant ADRs.
-10. Inspect existing code before proposing replacement architecture.
+10. Check docs/project-management/10-verification-evidence-register.md for reusable results
+    before re-running a previously-passed check (section 104).
+11. Inspect existing code before proposing replacement architecture.
 ```
+
+Starting a new session is not itself a reason to re-run checks whose recorded evidence remains
+valid (section 104).
 
 ---
 
@@ -1581,9 +1601,10 @@ Document
 After meaningful work:
 
 ```text
-1. Run applicable tests.
-2. Run linting.
-3. Run security checks where applicable.
+1. Run tests at the tier the change actually warrants (section 102) — not automatically the
+   full suite for a Level 1 task, and not skipped at a completed slice/milestone boundary.
+2. Run linting for what changed.
+3. Run security checks where section 105's trigger conditions apply.
 4. Verify tracing where applicable.
 5. Update progress tracker.
 6. Update active phase notes.
@@ -1592,8 +1613,13 @@ After meaningful work:
 9. Record approved changes.
 10. Add ADR if required.
 11. Update traceability status where appropriate.
-12. Leave clear next actions.
+12. Record verification evidence in the register (section 104).
+13. Leave clear next actions.
 ```
+
+"Applicable" in steps 1 and 3 means tier-appropriate per section 102/105, not "run everything."
+This never excuses skipping a check a genuine risk (section 101) or an approaching release
+(Level 4, section 102) actually requires.
 
 ---
 
@@ -1696,10 +1722,10 @@ Teacher Relationship
 → Organisation Service
 
 Curriculum Concept
-→ Curriculum Service
+→ Curriculum module in Knowledge Service
 
 Official Grade
-→ Assessment Service
+→ Assessment module in Learning Service
 
 Mastery
 → Learner Progress Service
@@ -2264,6 +2290,205 @@ Verification must reflect checks that actually ran.
 
 ---
 
-# 101. Final Principle
+# 101. High-Risk Verification Triggers
 
-> **Implement the documented platform incrementally, preserve domain authority, reuse existing foundations, test what you build, record meaningful changes, and leave the repository in a state that another competent developer or agent can understand and continue.**
+Regardless of tier (section 102), a change touching any of the following requires timely,
+focused verification before moving on — never deferred purely to preserve implementation speed:
+
+```text
+Transaction atomicity
+Data integrity
+Idempotency
+Concurrency safety
+Authorization and access control
+Relationship/organisation isolation
+Database migration correctness
+Security-sensitive functionality
+Kafka event delivery/outbox correctness
+Audit integrity
+Mandatory compliance requirements
+Scientific-model correctness (Virtual Laboratory)
+```
+
+This is a narrow, named exception, not a loophole. Do not use it to justify re-running the entire
+suite after every change — only the specific, targeted check the risk actually requires. Sections
+57, 75 and 76 remain in force: a genuine check must actually run before the affected capability is
+called done.
+
+---
+
+# 102. Verification Tiers and Testing Cadence
+
+Testing effort must match the size of the change and the risk it carries. Do not run the same broad checks uniformly after every edit.
+
+```text
+Level 1: Individual Task
+Level 2: Completed Functional Slice
+Level 3: Major Milestone
+Level 4: Release / Deployment
+```
+
+Full detail, including Grype/Playwright-specific cadence, is authoritative in
+`docs/platform/16-testing-quality-assurance.md` sections 189-195. This section summarises it.
+
+## Level 1 — Individual implementation task
+
+Example: one DTO, one repository method, one small UI component, one validation rule.
+
+```text
+Continue implementing toward the functional slice
+Do not run the full test suite
+Do not run Grype merely because code changed
+Do not run the full Playwright suite
+Avoid repeated full application builds unless technically necessary
+```
+
+Focused early checks remain required whenever section 101's high-risk categories apply
+(authorization, data integrity, concurrency, migrations, security-sensitive logic).
+
+## Level 2 — Completed functional slice
+
+A functional slice (section 103) is the normal unit of work. On completing one:
+
+```text
+Run the relevant unit tests
+Run the affected integration tests
+Run the affected API tests
+Run the affected Playwright journeys where a browser-facing change exists
+Verify the slice's acceptance criteria
+Record verification evidence (section 104)
+Continue to the next planned slice
+```
+
+Do not run unrelated comprehensive suites merely because a slice finished.
+
+## Level 3 — Major milestone
+
+Example: a completed phase, a full business module, several integrated slices.
+
+Run broader testing proportionate to the risk and scope of what changed across the milestone.
+
+## Level 4 — Release / deployment
+
+Run every mandatory release, regression, security, migration, performance and acceptance check
+already required elsewhere in this document and in the testing strategy. CI already runs this
+tier on every push/pull request (`.github/workflows/ci.yml`); an interactive agent session
+completing ordinary implementation work does not need to duplicate that pipeline locally.
+
+Never weaken this tier, and never skip it before an actual release, to gain implementation speed.
+
+A new agent session starting is not, by itself, a reason to re-run any tier. Section 57's "Do Not
+Mark Work Verified Without Tests," section 75's "Do Not Hide Failed Tests" and section 76's
+"Do Not Invent Completion" remain fully in force at every tier — this section changes *when*
+and *how much* testing runs, never whether a genuine result is required before claiming success.
+
+---
+
+# 103. Functional Slice Is the Normal Unit of Work
+
+The normal unit of implementation is a coherent, demonstrable functional slice, not an isolated
+small edit considered on its own.
+
+```text
+Identify the next approved functional slice
+      ↓
+Review its dependencies and acceptance criteria
+      ↓
+Plan the implementation sequence
+      ↓
+Implement the necessary components
+      ↓
+Perform early focused checks only when section 101 risk applies
+      ↓
+Complete internal integration
+      ↓
+Run Level 2 verification at the slice boundary (section 102)
+      ↓
+Update progress/evidence records (section 104, section 63)
+      ↓
+Continue to the next authorized slice
+```
+
+Do not require a full testing cycle after every minor task inside a slice.
+
+Do not expand an approved work package merely to assemble a larger implementation batch.
+
+When completing a slice would require authorization beyond the currently approved scope, stop at
+that boundary and record what remains, per section 74.
+
+---
+
+# 104. Verification Evidence Reuse
+
+Maintain reusable verification evidence in
+`docs/project-management/10-verification-evidence-register.md`.
+
+Before re-running a check, determine whether existing evidence still applies:
+
+```text
+Previously passed and still applicable
+Previously failed
+Invalidated by a relevant change
+Not yet verified
+Due for a scheduled or mandatory reassessment
+```
+
+Evidence remains valid only while its recorded inputs are unchanged:
+
+```text
+Source revision / change fingerprint
+Test code and configuration fingerprint
+Dependency / artifact fingerprint
+Verification environment
+```
+
+A new agent session, by itself, is not a trigger to re-run a check whose evidence remains valid.
+
+Never present reused historical evidence as a fresh execution. Never hide a previously failed
+check or an outstanding risk by citing unrelated evidence as if it covered the gap.
+
+When change impact on existing evidence cannot be determined reliably, choose the conservative
+option and re-verify rather than assume validity.
+
+---
+
+# 105. Grype and Playwright Execution Discipline
+
+These two tools are the most commonly over-run during ordinary implementation. Apply section 102's
+tiers explicitly to each.
+
+**Grype** — re-scan only when:
+
+```text
+A dependency changed
+A container image or build artifact changed
+The scanner configuration changed
+A newly relevant advisory applies to an existing finding
+A scheduled or release-gated scan is due
+```
+
+Do not re-scan an unchanged image merely because unrelated source code changed elsewhere in the
+repository. CI already scans every push/pull request; prefer that scheduled run over a redundant
+interactive one during ordinary implementation. Unchanged dependencies are not permanently safe —
+preserve the existing periodic/release re-scan regardless of code activity (section 50 is unchanged).
+
+**Playwright** — select tests by the affected journey, not the whole suite, during implementation:
+
+```text
+Level 1: no Playwright run
+Level 2: the journeys the completed slice actually touches
+Level 3: broader relevant regression across the milestone
+Level 4: the full required suite
+```
+
+Do not run the full suite after a small, non-browser-facing change. Run it in full before a
+release or major milestone, and whenever a change could plausibly affect a shared component
+(routing, auth, layout) used across many journeys. Section 49 is unchanged: important browser
+journeys still require Playwright + Chromium coverage — this section governs *when* the suite
+runs during implementation, not whether the coverage exists.
+
+---
+
+# 106. Final Principle
+
+> **Implement the documented platform incrementally, preserve domain authority, reuse existing foundations, test what you build at the right tier, record meaningful changes, and leave the repository in a state that another competent developer or agent can understand and continue.**

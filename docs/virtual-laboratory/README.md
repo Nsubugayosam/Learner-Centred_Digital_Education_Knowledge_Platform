@@ -9,6 +9,8 @@
 
 ---
 
+> **Reviewing an experiment?** Start with [11-experiment-readiness-records.md](11-experiment-readiness-records.md).
+
 # 1. Purpose
 
 This directory contains the detailed product, domain, architecture, scientific-simulation and future implementation documentation for the Virtual Laboratory capability.
@@ -414,16 +416,16 @@ Learner Service
 Organisation Service
 → Teacher / Tutor / Organisation Relationships
 
-Curriculum Service
+Curriculum module in Knowledge Service
 → Curriculum Concepts
 
-Library Service
+Library module in Knowledge Service
 → Educational Resources
 
 Learning Service
 → General Learning Activities
 
-Assessment Service
+Assessment module in Learning Service
 → Formal Assessment Results
 
 Learner Progress Service

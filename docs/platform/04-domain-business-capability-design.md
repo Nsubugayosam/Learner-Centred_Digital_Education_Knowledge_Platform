@@ -9,6 +9,10 @@
 **Primary Design Principle:** Learner-centred, domain-oriented, capability-first  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -1832,18 +1836,21 @@ Identity & Access
         ↓
 authentication-service
 
-Learner + Organisation Relationships
+Learner Profile
         ↓
-organisation/learner-oriented service boundary
-or revised school-service
+learner-service
+
+Organisation Relationships
+        ↓
+organisation-service (later roadmap phase)
 
 Curriculum
         ↓
-curriculum-service
+knowledge-service / curriculum module
 
 Library
         ↓
-library-service
+knowledge-service / library module
 
 Learning
         ↓
@@ -1851,7 +1858,7 @@ learning-service
 
 Assessment
         ↓
-assessment-service
+learning-service / assessment module
 
 Learner Progress
         ↓

@@ -1,8 +1,7 @@
 # discovery-service
 
 The platform's service registry. Wraps Netflix Eureka Server so the other backend services
-(`api-gateway`, `authentication-service`, and — once built — `learner-service`, `curriculum-service`,
-`library-service`, `notification-service`, `audit-service`) can register themselves and be found by
+(`api-gateway`, `authentication-service`, and — once built — `learner-service`, `knowledge-service`, `learning-service`, `notification-service`, `audit-service`) can register themselves and be found by
 logical name (`lb://SERVICE-NAME`) instead of static host lists.
 
 ## Responsibilities

@@ -17,6 +17,10 @@
 **Commercial Access:** Deferred
 **Virtual Laboratory:** Later major capability after core educational workflows are proven
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -439,10 +443,8 @@ Initial schemas:
 identity_schema
 learner_schema
 organisation_schema
-curriculum_schema
-library_schema
+knowledge_schema
 learning_schema
-assessment_schema
 learner_progress_schema
 notification_schema
 analytics_schema
@@ -673,12 +675,12 @@ must succeed.
 
 ---
 
-# 29. Phase 1 — Curriculum Service
+# 29. Phase 1 — Curriculum module in Knowledge Service
 
-New service:
+Knowledge deployment, Curriculum module:
 
 ```text
-curriculum-service
+knowledge-service / curriculum module
 ```
 
 Implement enough structure to organise educational knowledge.
@@ -734,12 +736,12 @@ with selected topics/concepts.
 
 ---
 
-# 33. Phase 1 — Library Service
+# 33. Phase 1 — Library module in Knowledge Service
 
-New service:
+Extend Knowledge with the Library module:
 
 ```text
-library-service
+knowledge-service / library module
 ```
 
 Implement:
@@ -1031,12 +1033,12 @@ without an organisation.
 
 ---
 
-# 49. Phase 3 — Assessment Service
+# 49. Phase 3 — Assessment module in Learning Service
 
-New service:
+Extend the existing Learning deployment with an Assessment module:
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 Assessment remains distinct from Practice.
@@ -1626,7 +1628,7 @@ Start with:
 In-App Notifications
 ```
 
-Add email later if needed.
+Add email (we can use mailpit but it can be changed through ui configurations to any em but from the ui configurations ail provider with out code change ) later if needed.
 
 SMS/push should be driven by validated need.
 
@@ -2134,9 +2136,9 @@ At a practical code level:
 
 5. learner-service
 
-6. curriculum-service
+6. knowledge-service / curriculum module
 
-7. library-service
+7. knowledge-service / library module
 
 8. Next.js learner/library vertical slice
 
@@ -2144,7 +2146,7 @@ At a practical code level:
 
 10. practice + revision
 
-11. assessment-service
+11. learning-service / assessment module
 
 12. learner-progress-service
 
@@ -2234,10 +2236,8 @@ platform/
 │   ├── authentication-service/
 │   ├── learner-service/
 │   ├── organisation-service/
-│   ├── curriculum-service/
-│   ├── library-service/
+│   ├── knowledge-service/  # curriculum and library modules
 │   ├── learning-service/
-│   ├── assessment-service/
 │   ├── learner-progress-service/
 │   └── ai-service/
 ├── infrastructure/
@@ -3383,3 +3383,10 @@ Commercialisation
 The final rule is:
 
 > **Do not rebuild mature foundations, do not implement all services at once, do not monetise before value is proven, and do not move to the next major capability until the current vertical slice works end-to-end for a real learner.**
+
+## Consolidated implementation sequence
+
+Phase 1 capabilities live in Learner and the Curriculum/Library modules of Knowledge. Phase 2
+extends Learning. Phase 3 extends its Assessment module; it does not introduce a deployment.
+The educational phase exit criteria above remain unchanged. Module extraction requires an approved
+change supported by operational evidence, not the arrival of a roadmap phase.

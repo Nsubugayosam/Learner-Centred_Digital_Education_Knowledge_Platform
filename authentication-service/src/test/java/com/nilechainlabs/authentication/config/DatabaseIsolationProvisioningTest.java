@@ -26,9 +26,10 @@ class DatabaseIsolationProvisioningTest {
       new Service("authentication-service", "identity_schema", "authentication_service_db_user",
           "TestAuth'Quoted7!;StillData"),
       new Service("learner-service", "learner_schema", "learner_service_db_user", "TestLearner9!"),
-      new Service("curriculum-service", "curriculum_schema", "curriculum_service_db_user", "TestCurriculum9!"),
-      new Service("library-service", "library_schema", "library_service_db_user", "TestLibrary9!"),
-      new Service("learning-service", "learning_schema", "learning_service_db_user", "TestLearning9!"));
+      new Service("knowledge-service", "knowledge_schema", "knowledge_service_db_user", "TestKnowledge9!"),
+      new Service("learning-service", "learning_schema", "learning_service_db_user", "TestLearning9!"),
+      new Service("learner-progress-service", "learner_progress_schema",
+          "learner_progress_service_db_user", "TestProgress9!"));
 
   @Container
   private final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
@@ -40,13 +41,15 @@ class DatabaseIsolationProvisioningTest {
       .withEnv("PGPASSWORD", "TestAdminOnly9!")
       .withEnv("AUTH_DB_PASSWORD", SERVICES.get(0).password())
       .withEnv("LEARNER_DB_PASSWORD", SERVICES.get(1).password())
-      .withEnv("CURRICULUM_DB_PASSWORD", SERVICES.get(2).password())
-      .withEnv("LIBRARY_DB_PASSWORD", SERVICES.get(3).password())
-      .withEnv("LEARNING_DB_PASSWORD", SERVICES.get(4).password())
+      .withEnv("KNOWLEDGE_DB_PASSWORD", SERVICES.get(2).password())
+      .withEnv("LEARNING_DB_PASSWORD", SERVICES.get(3).password())
+      .withEnv("LEARNER_PROGRESS_DB_PASSWORD", SERVICES.get(4).password())
       .withCopyFileToContainer(MountableFile.forHostPath(Path.of(
           "../infra/postgres/provision-service-users.sh").toAbsolutePath()), "/permissions/provision-service-users.sh")
       .withCopyFileToContainer(MountableFile.forHostPath(Path.of(
-          "../infra/postgres/provision-service-users.sql").toAbsolutePath()), "/permissions/provision-service-users.sql");
+          "../infra/postgres/provision-service-users.sql").toAbsolutePath()), "/permissions/provision-service-users.sql")
+      .withCopyFileToContainer(MountableFile.forHostPath(Path.of(
+          "../infra/postgres/consolidate-knowledge.sql").toAbsolutePath()), "/permissions/consolidate-knowledge.sql");
 
   @Test
   void freshDatabaseMigratesUsingRestrictedLoginsAndRejectsCrossSchemaAccess() throws Exception {
@@ -75,7 +78,7 @@ class DatabaseIsolationProvisioningTest {
           if (other.equals(service)) {
             continue;
           }
-          assertDenied(connection, "SELECT * FROM " + other.schema() + ".flyway_schema_history");
+          assertDenied(connection, "SELECT * FROM " + other.schema() + "." + history(other) + "");
           assertDenied(connection, "UPDATE " + other.schema() + ".flyway_schema_history SET success = false");
           assertDenied(connection, "CREATE TABLE " + other.schema() + ".intrusion (id INTEGER)");
           assertDenied(connection, "SET ROLE " + other.role());
@@ -132,14 +135,14 @@ class DatabaseIsolationProvisioningTest {
   void unexpectedOwnerAbortsWithoutChangingDataOrCreatingServiceRoles() throws Exception {
     try (Connection admin = admin()) {
       execute(admin, "CREATE ROLE unexpected_owner");
-      execute(admin, "CREATE SCHEMA library_schema AUTHORIZATION unexpected_owner");
-      execute(admin, "CREATE TABLE library_schema.retained_probe (note TEXT)");
-      execute(admin, "INSERT INTO library_schema.retained_probe VALUES ('retained')");
+      execute(admin, "CREATE SCHEMA knowledge_schema AUTHORIZATION unexpected_owner");
+      execute(admin, "CREATE TABLE knowledge_schema.retained_probe (note TEXT)");
+      execute(admin, "INSERT INTO knowledge_schema.retained_probe VALUES ('retained')");
     }
     assertThat(provision().getExitCode()).isNotZero();
     try (Connection admin = admin()) {
-      assertThat(query(admin, "SELECT note FROM library_schema.retained_probe")).isEqualTo("retained");
-      assertThat(query(admin, "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'library_schema'"))
+      assertThat(query(admin, "SELECT note FROM knowledge_schema.retained_probe")).isEqualTo("retained");
+      assertThat(query(admin, "SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'knowledge_schema'"))
           .isEqualTo("unexpected_owner");
       assertThat(query(admin, "SELECT count(*) FROM pg_roles WHERE rolname LIKE '%_service_db_user'"))
           .isEqualTo("0");
@@ -184,6 +187,17 @@ class DatabaseIsolationProvisioningTest {
   }
 
   @Test
+  void missingLearnerProgressCredentialCannotPartiallyProvisionRoles() throws Exception {
+    var result = postgres.execInContainer("env", "LEARNER_PROGRESS_DB_PASSWORD=", "/bin/sh",
+        "/permissions/provision-service-users.sh");
+    assertThat(result.getExitCode()).isNotZero();
+    try (Connection admin = admin()) {
+      assertThat(query(admin, "SELECT count(*) FROM pg_roles WHERE rolname LIKE '%_service_db_user'"))
+          .isEqualTo("0");
+    }
+  }
+
+  @Test
   void identityMigrationRejectsUnexpectedOwnerBeforeTouchingData() throws Exception {
     try (Connection admin = admin()) {
       execute(admin, "CREATE ROLE unexpected_owner");
@@ -214,7 +228,21 @@ class DatabaseIsolationProvisioningTest {
     assertThat(result.getExitCode()).as("Provisioning stderr: %s", diagnostic).isZero();
   }
 
+  private String history(Service service) {
+    return service.directory().equals("knowledge-service") ? "flyway_curriculum_history" : "flyway_schema_history";
+  }
+
   private void migrate(Service service, String username, String password) {
+    if (service.directory().equals("knowledge-service")) {
+      for (String module : new String[] {"curriculum", "library"}) {
+        Flyway.configure().dataSource(url(service.schema()), username, password)
+            .schemas(service.schema()).defaultSchema(service.schema())
+            .table("flyway_" + module + "_history").baselineOnMigrate(true).baselineVersion("0")
+            .locations("filesystem:" + Path.of("..", service.directory(), "src/main/resources/db", module))
+            .load().migrate();
+      }
+      return;
+    }
     Flyway.configure().dataSource(url(service.schema()), username, password)
         .schemas(service.schema()).defaultSchema(service.schema()).createSchemas(true)
         .locations("filesystem:" + Path.of("..", service.directory(), "src/main/resources/db/migration"))

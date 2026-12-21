@@ -90,7 +90,7 @@ class ActivityIntegrationTest {
   @Autowired OutboxPublisher publisher;
   @Autowired EmbeddedKafkaBroker broker;
   @Autowired PlatformTransactionManager transactions;
-  @MockitoSpyBean KafkaTemplate<String, String> kafka;
+  @MockitoSpyBean(name = "kafkaTemplate") KafkaTemplate<?, ?> kafka;
   private UUID user;
   private UUID learner;
 
@@ -103,6 +103,22 @@ class ActivityIntegrationTest {
     user = UUID.randomUUID();
     learner = UUID.randomUUID();
     projections.project(user, learner);
+  }
+
+  @Test
+  void eventTopicIsDeclaredInInfrastructureManifest() throws Exception {
+    var manifest = java.nio.file.Path.of(System.getProperty("basedir"), "..", "infra", "kafka", "topics.conf");
+    assertThat(java.nio.file.Files.readAllLines(manifest)).contains(LearningEventWriter.TOPIC + ":3:1");
+  }
+
+  @Test
+  void databaseCannotRepresentCompletedActivityWithoutCompletionTime() {
+    UUID id = planned();
+    assertThatThrownBy(() -> jdbc.update("""
+        UPDATE learning_activities SET status='COMPLETED', started_at=CURRENT_TIMESTAMP
+        WHERE learning_activity_id=?
+        """, id)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    assertThat(activities.get(user, id).status()).isEqualTo("PLANNED");
   }
 
   @Test
@@ -240,6 +256,22 @@ class ActivityIntegrationTest {
 
   @Test
   @SuppressWarnings("unchecked")
+  void brokerAcknowledgementThenDatabaseRollbackKeepsStableIdentity() {
+    UUID id = planned();
+    activities.transition(user, id, Status.ACTIVE);
+    String original = jdbc.queryForObject("SELECT envelope::text FROM outbox_events", String.class);
+    assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(state -> {
+      assertThat(publisher.publishNext()).isTrue();
+      throw new IllegalStateException("simulated commit failure after broker acknowledgement");
+    })).isInstanceOf(IllegalStateException.class);
+    assertThat(jdbc.queryForObject("SELECT status FROM outbox_events", String.class)).isEqualTo("PENDING");
+    assertThat(publisher.publishNext()).isTrue();
+    assertThat(jdbc.queryForObject("SELECT envelope::text FROM outbox_events", String.class)).isEqualTo(original);
+    assertThat(jdbc.queryForObject("SELECT status FROM outbox_events", String.class)).isEqualTo("PUBLISHED");
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
   void brokerRetryPublishesStableOrderedVersionedFactsToActualKafka() throws Exception {
     UUID id = planned();
     MDC.put("correlationId", "activity-contract-test");
@@ -269,9 +301,13 @@ class ActivityIntegrationTest {
     try (var consumer = new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(),
         new StringDeserializer()).createConsumer()) {
       broker.consumeFromAnEmbeddedTopic(consumer, LearningEventWriter.TOPIC);
-      var records = KafkaTestUtils.getRecords(consumer, Duration.ofSeconds(15), 2);
       var own = new java.util.ArrayList<org.apache.kafka.clients.consumer.ConsumerRecord<String, String>>();
-      records.forEach(record -> { if (id.toString().equals(record.key())) own.add(record); });
+      long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+      while (own.size() < 2 && System.nanoTime() < deadline) {
+        consumer.poll(Duration.ofMillis(500)).forEach(record -> {
+          if (id.toString().equals(record.key())) own.add(record);
+        });
+      }
       assertThat(own).hasSize(2);
       assertThat(own.getFirst().value()).isEqualTo(original);
       assertThat(own.getFirst().offset()).isLessThan(own.getLast().offset());

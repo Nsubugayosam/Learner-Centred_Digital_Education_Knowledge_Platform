@@ -1,5 +1,6 @@
 package com.nilechainlabs.learning.activity;
 
+import com.nilechainlabs.learning.access.EducatorScopeService;
 import com.nilechainlabs.learning.kafka.LearningEventWriter;
 import com.nilechainlabs.learning.service.CurrentLearner;
 import com.nilechainlabs.learning.web.LearningRequestException;
@@ -27,17 +28,24 @@ public class ActivityService {
   private final JdbcTemplate jdbc;
   private final CurrentLearner learners;
   private final LearningEventWriter events;
+  private final EducatorScopeService scope;
 
-  /** Uses only local ownership and the transactional event writer. */
-  public ActivityService(JdbcTemplate jdbc, CurrentLearner learners, LearningEventWriter events) {
+  /** Uses only local ownership, local scope projections and the transactional event writer. */
+  public ActivityService(JdbcTemplate jdbc, CurrentLearner learners, LearningEventWriter events,
+      EducatorScopeService scope) {
     this.jdbc = jdbc;
     this.learners = learners;
     this.events = events;
+    this.scope = scope;
   }
 
   /** Planned state carries no completion event or learning evidence. */
   @Transactional
   public LearningActivity create(UUID userId, CreateActivityRequest request) {
+    if (request.assignment() || request.activityType() == CreateActivityRequest.Type.PRACTICE) {
+      throw new LearningRequestException(400, "INVALID_ACTIVITY",
+          "Personal activities are reading or guided learning without an assignment context");
+    }
     UUID learnerId = learners.learnerFor(userId);
     UUID id = UUID.randomUUID();
     jdbc.update("""
@@ -47,6 +55,66 @@ public class ActivityService {
         """, id, learnerId, request.activityType().name(),
         request.conceptId(), request.resourceId());
     return owned(learnerId, id);
+  }
+
+  /**
+   * SR-LNG-004/005: the caller (already holding LEARNING:ASSIGN) assigns learning to a learner in
+   * exactly one context. The context must authorise this caller for this learner and this
+   * concept's subject in Learning's own projections; every failure looks like an unknown learner.
+   * The activity belongs to the learner, who starts and completes it as any other activity.
+   */
+  @Transactional
+  public LearningActivity assign(UUID userId, CreateActivityRequest request) {
+    if (request.learnerId() == null || request.conceptId() == null
+        || (request.organisationId() == null) == (request.coachRelationshipId() == null)) {
+      throw new LearningRequestException(400, "INVALID_ASSIGNMENT",
+          "learnerId, conceptId and exactly one of organisationId or coachRelationshipId are "
+              + "required");
+    }
+    boolean allowed = request.organisationId() != null
+        ? scope.teaches(userId, request.organisationId(), request.learnerId(), request.conceptId())
+        : scope.coaches(userId, request.coachRelationshipId(), request.learnerId(),
+            request.conceptId());
+    if (!allowed) {
+      throw new LearningRequestException(404, "LEARNER_NOT_IN_SCOPE",
+          "No learner in your scope for that concept");
+    }
+    UUID id = UUID.randomUUID();
+    jdbc.update("""
+        INSERT INTO learning_activities
+          (learning_activity_id, learner_id, activity_type, concept_id, resource_id,
+           organisation_id, coach_relationship_id, assigned_by_user_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, id, request.learnerId(), request.activityType().name(), request.conceptId(),
+        request.resourceId(), request.organisationId(), request.coachRelationshipId(), userId);
+    // Documented LearningActivityAssigned contract (docs/platform/09).
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("learningActivityId", id);
+    payload.put("learnerId", request.learnerId());
+    payload.put("activityType", request.activityType().name());
+    payload.put("conceptId", request.conceptId());
+    payload.put("organisationId", request.organisationId());
+    payload.put("coachRelationshipId", request.coachRelationshipId());
+    payload.put("assignedByUserId", userId);
+    events.activity("LearningActivityAssigned", id, Instant.now(), payload);
+    return owned(request.learnerId(), id);
+  }
+
+  /** What this educator assigned, only while the context still authorises them for it. */
+  @Transactional(readOnly = true)
+  public List<LearningActivity> assignedBy(UUID userId, int limit, int offset) {
+    if (limit < 1 || limit > 100 || offset < 0) {
+      throw new LearningRequestException(400, "INVALID_PAGE", "Invalid activity page");
+    }
+    String school = EducatorScopeService.SCHOOL_SCOPE.formatted("a.organisation_id",
+        "a.assigned_by_user_id", "a.learner_id", "cs.subject_id");
+    String coach = EducatorScopeService.COACH_SCOPE.formatted("a.coach_relationship_id",
+        "a.assigned_by_user_id", "a.learner_id", "cs.subject_id");
+    return jdbc.query(SELECT + " JOIN concept_subject_projection cs ON cs.concept_id = a.concept_id"
+        + " WHERE a.assigned_by_user_id = ? AND ((a.organisation_id IS NOT NULL AND " + school
+        + ") OR (a.coach_relationship_id IS NOT NULL AND " + coach + "))"
+        + " ORDER BY a.created_at DESC, a.learning_activity_id DESC LIMIT ? OFFSET ?",
+        ActivityService::map, userId, limit, offset);
   }
 
   /** Lists bounded pages belonging to the authenticated learner. */
@@ -148,11 +216,14 @@ public class ActivityService {
     LearningActivity.Session session = sessionId == null ? null : new LearningActivity.Session(
         sessionId, instant(row, "session_start"), instant(row, "session_end"),
         row.getString("session_status"));
+    UUID assigner = row.getObject("assigned_by_user_id", UUID.class);
     return new LearningActivity(row.getObject("learning_activity_id", UUID.class),
         row.getObject("learner_id", UUID.class), row.getString("activity_type"),
         row.getObject("concept_id", UUID.class), row.getObject("resource_id", UUID.class),
         row.getString("status"), instant(row, "started_at"), instant(row, "completed_at"),
-        instant(row, "created_at"), session);
+        instant(row, "created_at"), session, assigner == null ? null
+            : new LearningActivity.Assignment(row.getObject("organisation_id", UUID.class),
+                row.getObject("coach_relationship_id", UUID.class), assigner));
   }
 
   private static Instant instant(ResultSet row, String column) throws SQLException {

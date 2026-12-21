@@ -6,6 +6,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
   const { action } = await context.params;
   const routes: Record<string, string> = {
     login: "login", signup: "public/signup", "verify-otp": "verify-otp", logout: "logout", refresh: "refresh",
+    "send-forgot-password-code": "send-forgot-password-code",
+    "verify-forgot-password-code": "verify-forgot-password-code",
+    "reset-password": "reset-password",
   };
   if (!routes[action]) return jsonError("Unknown action.", 404);
   let body: string;

@@ -596,7 +596,7 @@ This protects learners from uncontrolled experimental content.
 
 # 26. Curriculum Integration
 
-Experiments should connect to the existing Curriculum Service.
+Experiments should connect to the existing Curriculum module in Knowledge Service.
 
 Conceptually:
 
@@ -612,7 +612,7 @@ Learning Outcome
 Experiment
 ```
 
-Curriculum Service remains authoritative for curriculum structure.
+Curriculum module in Knowledge Service remains authoritative for curriculum structure.
 
 ---
 
@@ -631,7 +631,7 @@ Experiment
    └── Supporting Explanation
 ```
 
-Library Service remains authoritative for resource metadata and access.
+Library module in Knowledge Service remains authoritative for resource metadata and access.
 
 ---
 
@@ -666,7 +666,7 @@ Laboratory Service
 while:
 
 ```text
-Assessment Service
+Assessment module in Learning Service
 → Owns Official Assessment
 → Owns Submission
 → Owns Marking

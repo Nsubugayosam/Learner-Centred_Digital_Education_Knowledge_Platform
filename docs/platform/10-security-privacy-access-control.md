@@ -11,6 +11,10 @@
 **Architecture Style:** Zero-trust-oriented, least-privilege, domain-owned authorisation  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -857,7 +861,7 @@ Users and services should receive only required privileges.
 
 Examples:
 
-- Library Service should not update Assessment tables.
+- Library module in Knowledge Service should not update Assessment tables.
 - Tutor should not manage organisation billing unless separately authorised.
 - Learner should not publish curriculum.
 - AI Service should not edit official grades.
@@ -1376,7 +1380,7 @@ learning_schema
 It must not have write access to:
 
 ```text id="sec47"
-assessment_schema
+learning_schema
 learner_progress_schema
 ```
 
@@ -1470,7 +1474,7 @@ Security should include:
 Example:
 
 ```text id="sec50"
-assessment-service
+learning-service / assessment module
 ```
 
 should be allowed to publish to:
@@ -2393,7 +2397,7 @@ learning-service DB credential
 cannot query:
 
 ```text id="sec81"
-assessment_schema
+learning_schema
 ```
 
 where database permissions enforce boundaries.

@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][hashtable]$RequestHeaders,
     [Parameter(Mandatory = $true)][guid]$ResourceId,
     [string]$GatewayUrl = 'http://localhost:8080',
-    [string]$BackendUrl = 'http://localhost:8084',
+    [string]$BackendUrl = 'http://localhost:8083',
     [string]$JaegerUrl = 'http://localhost:16686'
 )
 
@@ -117,7 +117,7 @@ do {
             @($_.tags | Where-Object {$_.key -eq 'span.kind' -and $_.value -eq 'server'}).Count
         })
         # Eleven Gateway calls (two server spans each) plus four direct backend calls.
-        if ('api-gateway' -in $services -and 'library-service' -in $services -and $serverSpans.Count -ge 26) {
+        if ('api-gateway' -in $services -and 'knowledge-service' -in $services -and $serverSpans.Count -ge 26) {
             $trace = $candidate
         }
     } catch { }
@@ -130,7 +130,7 @@ if (($trace | ConvertTo-Json -Depth 60 -Compress).Contains($privateValue)) {
 $previousPreference = $ErrorActionPreference
 try {
     $ErrorActionPreference = 'Continue'
-    $logs = docker compose --project-directory $repository logs --no-color --since $startedAt library-service api-gateway 2>&1
+    $logs = docker compose --project-directory $repository logs --no-color --since $startedAt knowledge-service api-gateway 2>&1
     $dockerExit = $LASTEXITCODE
 } finally { $ErrorActionPreference = $previousPreference }
 if ($dockerExit -ne 0) { throw 'Could not inspect Library/Gateway logs.' }

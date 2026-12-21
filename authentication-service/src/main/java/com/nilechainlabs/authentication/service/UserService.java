@@ -3,6 +3,7 @@ package com.nilechainlabs.authentication.service;
 import com.nilechainlabs.authentication.events.UserRoleAssignedEvent;
 import com.nilechainlabs.authentication.events.UserRoleRevokedEvent;
 import com.nilechainlabs.authentication.events.UserStatusChangedEvent;
+import com.nilechainlabs.authentication.events.UserUpdatedEvent;
 import com.nilechainlabs.authentication.events.NotificationRequestedEvent;
 import com.nilechainlabs.authentication.events.RecipientInfo;
 import com.nilechainlabs.authentication.kafka.EventPublisher;
@@ -23,6 +24,7 @@ import com.nilechainlabs.authentication.model.user_roles;
 import com.nilechainlabs.authentication.repository.roles_repository;
 import com.nilechainlabs.authentication.repository.users_repository;
 import com.nilechainlabs.authentication.model.users;
+import com.nilechainlabs.authentication.security.RequestContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -30,6 +32,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -102,6 +105,15 @@ public class UserService {
      */
     @Transactional
     public users create(UserRequest request) {
+        String requestedRole = normalizeRoleName(request.getRoleName());
+        if (!"USER".equals(requestedRole) && !hasStandingRole(RequestContext.getUserId(), "SUPER_ADMIN")) {
+            throw new AccessDeniedException("Only a super administrator may create a privileged account");
+        }
+        if (!hasStandingRole(RequestContext.getUserId(), "SUPER_ADMIN")
+                && ((request.getPassword() != null && !request.getPassword().isBlank())
+                    || Boolean.FALSE.equals(request.getForcePasswordChange()))) {
+            throw new AccessDeniedException("Use the account setup flow for a new user's password");
+        }
         if (request.getUsername() != null && usersRepository.existsByUsername(request.getUsername())) {
             throw new IllegalArgumentException("Username already exists: " + request.getUsername());
         }
@@ -160,8 +172,9 @@ public class UserService {
                                 "recipientName", fullName,
                                 "username", saved.getUsername(),
                                 "email", saved.getEmail(),
-                                "role", assignedRole.getRoleName(),
-                                "temporaryPassword", rawPassword
+                                "role", assignedRole.getRoleName()
+                                // RISK-026: no password (generated or admin-supplied) ever travels in Kafka.
+                                // The person sets their own through the reset-code flow.
                         ))
                         .channels(List.of("EMAIL", "IN_APP"))
                         .build()
@@ -182,6 +195,7 @@ public class UserService {
         List<UserImportResult.RowError> errors = new ArrayList<>();
         Set<String> seenUsernames = new HashSet<>();
         Set<String> seenEmails = new HashSet<>();
+        boolean privilegedActor = hasStandingRole(actorId, "SUPER_ADMIN");
 
         for (int i = 0; i < rows.size(); i++) {
             UserImportRow row = rows.get(i);
@@ -202,6 +216,15 @@ public class UserService {
                 continue;
             }
             String normalizedRoleName = normalizeRoleName(row.getRoleName());
+            if (!privilegedActor && !"USER".equals(normalizedRoleName)) {
+                errors.add(importError(rowNum, username, "Only a super administrator may import a privileged account"));
+                continue;
+            }
+            if (!privilegedActor && ((row.getPassword() != null && !row.getPassword().isBlank())
+                    || Boolean.FALSE.equals(row.getForcePasswordChange()))) {
+                errors.add(importError(rowNum, username, "Use the account setup flow for a new user's password"));
+                continue;
+            }
             if (normalizedRoleName == null || _roles_repository.findByRoleName(normalizedRoleName).isEmpty()) {
                 errors.add(importError(rowNum, username, "Unknown role: " + row.getRoleName()));
                 continue;
@@ -386,6 +409,12 @@ public class UserService {
 
         users user = usersDao.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found: " + id));
+        if (id.equals(actorId)) {
+            throw new AccessDeniedException("Changing your own account status is forbidden");
+        }
+        if (hasStandingRole(id, "SUPER_ADMIN") && !hasStandingRole(actorId, "SUPER_ADMIN")) {
+            throw new AccessDeniedException("Only a super administrator may change this account status");
+        }
         String previousStatus = user.getStatus();
 
         user.setStatus(newStatus);
@@ -420,6 +449,14 @@ public class UserService {
         return toEnrichedResponse(saved);
     }
 
+    private boolean hasStandingRole(UUID userId, String roleName) {
+        if (userId == null) return false;
+        return userRolesDao.findByUserId(userId).stream()
+                .map(link -> roleService.findById(link.getRoleId()))
+                .flatMap(Optional::stream)
+                .anyMatch(role -> roleName.equals(role.getRoleName()));
+    }
+
     public Optional<users> findByUsername(String username) {
         return usersDao.findAll().stream()
                 .filter(u -> u.getUsername().equals(username))
@@ -434,15 +471,54 @@ public class UserService {
 
     @Transactional
     public users update(UUID id, UserRequest request) {
+        if (request.getStatus() != null || request.getRoleName() != null
+                || request.getPassword() != null || request.getForcePasswordChange() != null) {
+            throw new IllegalArgumentException("Use dedicated status, role and account recovery operations");
+        }
+        if (hasStandingRole(id, "SUPER_ADMIN")
+                && !hasStandingRole(RequestContext.getUserId(), "SUPER_ADMIN")) {
+            throw new AccessDeniedException("Only a super administrator may update this account");
+        }
         return usersDao.findById(id).map(existing -> {
-            String statusBeforeUpdate = existing.getStatus();
+            if (request.getFirstName() != null && (request.getFirstName().isBlank() || request.getFirstName().length() > 100)
+                    || request.getLastName() != null && (request.getLastName().isBlank() || request.getLastName().length() > 100)) {
+                throw new IllegalArgumentException("First and last names must contain 1 to 100 characters");
+            }
+            if (request.getOtherName() != null && request.getOtherName().length() > 100
+                    || request.getPhoneNumber() != null && request.getPhoneNumber().length() > 32) {
+                throw new IllegalArgumentException("Account detail exceeds the allowed length");
+            }
+            if (request.getUsername() != null) {
+                if (request.getUsername().isBlank() || request.getUsername().length() > 255) {
+                    throw new IllegalArgumentException("Username must contain 1 to 255 characters");
+                }
+                if (!Objects.equals(existing.getUsername(), request.getUsername())
+                        && usersRepository.existsByUsername(request.getUsername())) {
+                    throw new IllegalArgumentException("Username already exists");
+                }
+            }
+            if (request.getEmail() != null) {
+                if (request.getEmail().isBlank() || request.getEmail().length() > 254) {
+                    throw new IllegalArgumentException("Email must contain 1 to 254 characters");
+                }
+                if (!Objects.equals(existing.getEmail(), request.getEmail())
+                        && usersRepository.existsByEmail(request.getEmail())) {
+                    throw new IllegalArgumentException("Email already exists");
+                }
+            }
+            List<String> changedFields = new ArrayList<>();
+            if (request.getUsername() != null && !Objects.equals(existing.getUsername(), request.getUsername())) changedFields.add("username");
+            if (request.getEmail() != null && !Objects.equals(existing.getEmail(), request.getEmail())) changedFields.add("email");
+            if (request.getFirstName() != null && !Objects.equals(existing.getFirstName(), request.getFirstName())) changedFields.add("firstName");
+            if (request.getLastName() != null && !Objects.equals(existing.getLastName(), request.getLastName())) changedFields.add("lastName");
+            if (request.getOtherName() != null && !Objects.equals(existing.getOtherName(), request.getOtherName())) changedFields.add("otherName");
+            if (request.getPhoneNumber() != null && !Objects.equals(existing.getPhoneNumber(), request.getPhoneNumber())) changedFields.add("phoneNumber");
             if (request.getUsername() != null) existing.setUsername(request.getUsername());
             if (request.getEmail() != null) existing.setEmail(request.getEmail());
             if (request.getFirstName() != null) existing.setFirstName(request.getFirstName());
             if (request.getLastName() != null) existing.setLastName(request.getLastName());
             if (request.getOtherName() != null) existing.setOtherName(request.getOtherName());
             if (request.getPhoneNumber() != null) existing.setPhoneNumber(request.getPhoneNumber());
-            if (request.getStatus() != null) existing.setStatus(request.getStatus());
             if (request.getForcePasswordChange() != null) existing.setForcePasswordChange(request.getForcePasswordChange());
             if (request.getUpdatedBy() != null) existing.setUpdatedBy(request.getUpdatedBy());
 
@@ -461,18 +537,11 @@ public class UserService {
 
             users saved = usersDao.save(existing);
 
-            // Same immediate-lockout contract as {@link #changeStatus}: the generic user-edit
-            // endpoint can also move an account out of ACTIVE, so it must kill live refresh
-            // sessions too — otherwise PUT /users/{id} would be a lockout bypass.
-            if (request.getStatus() != null && !"ACTIVE".equals(request.getStatus())
-                    && !request.getStatus().equals(statusBeforeUpdate)) {
-                int revoked = sessionService.revokeAllForUser(saved.getId(), null, SessionService.REASON_USER_REVOKED);
-                log.info("Status edit {} -> {} for user {}: revoked {} active session(s)",
-                        statusBeforeUpdate, request.getStatus(), saved.getId(), revoked);
-            }
-
-            if (request.getRoleName() != null && !request.getRoleName().isBlank()) {
-                updateUserRole(saved, request.getRoleName(), saved.getUpdatedBy());
+            if (!changedFields.isEmpty()) {
+                eventPublisher.publish(KafkaTopicConstants.AUTHENTICATION_EVENTS, saved.getId().toString(),
+                        UserUpdatedEvent.builder().userId(saved.getId())
+                                .changedBy(request.getUpdatedBy() == null ? null : request.getUpdatedBy().toString())
+                                .changedFields(List.copyOf(changedFields)).changedAt(Instant.now()).build());
             }
 
             if (passwordChanged) {

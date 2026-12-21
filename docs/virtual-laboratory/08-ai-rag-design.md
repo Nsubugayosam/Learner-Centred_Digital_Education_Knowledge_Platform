@@ -371,7 +371,7 @@ The AI service may retrieve:
 - learning outcome;
 - approved explanation.
 
-Curriculum Service remains authoritative.
+Curriculum module in Knowledge Service remains authoritative.
 
 ---
 
@@ -639,7 +639,7 @@ AI may eventually assist educators in reviewing textual analysis.
 
 However:
 
-- formal grading authority remains Assessment Service/human policy;
+- formal grading authority remains Assessment module in Learning Service/human policy;
 - high-impact marking must not silently become model-controlled.
 
 ---

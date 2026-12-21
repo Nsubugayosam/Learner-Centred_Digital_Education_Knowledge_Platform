@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { receiveOtp } from "./otp-receiver";
-const password = `Test-${randomUUID()}-A9!`;
+export const password = `Test-${randomUUID()}-A9!`;
 export async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(email);

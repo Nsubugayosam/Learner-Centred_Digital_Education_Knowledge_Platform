@@ -7,6 +7,7 @@ import java.util.UUID;
 
 public interface roles_dao {
     Optional<roles> findById(UUID id);
+    Optional<roles> findByIdForUpdate(UUID id);
     List<roles> findAll();
     roles save(roles entity);
     void deleteById(UUID id);

@@ -933,7 +933,7 @@ may own learning assignment,
 while:
 
 ```text
-Assessment Service
+Assessment module in Learning Service
 ```
 
 owns formal assessment assignment.
@@ -1427,10 +1427,10 @@ only if technical requirements justify it.
 | Learner | Learner Service |
 | Organisation Membership | Organisation Service |
 | Coaching Relationship | Organisation Service |
-| Curriculum Concept | Curriculum Service |
-| Resource | Library Service |
+| Curriculum Concept | Curriculum module in Knowledge Service |
+| Resource | Library module in Knowledge Service |
 | Learning Goal | Learning Service |
-| Assessment Result | Assessment Service |
+| Assessment Result | Assessment module in Learning Service |
 | Global Progress | Learner Progress Service |
 | Experiment | Laboratory Service |
 | Experiment Version | Laboratory Service |
@@ -1454,7 +1454,7 @@ The following must always hold:
 5. AI does not mutate authoritative experiment state.
 6. Learner observation is distinct from simulated observable state.
 7. Laboratory evidence is distinct from global mastery.
-8. Formal result authority remains with Assessment Service.
+8. Formal result authority remains with Assessment module in Learning Service.
 9. External domains are referenced through stable IDs.
 10. Laboratory does not directly query external service schemas.
 11. Personal Laboratory context is valid.

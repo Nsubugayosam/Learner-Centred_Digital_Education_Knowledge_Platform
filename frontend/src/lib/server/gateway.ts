@@ -7,9 +7,18 @@ export const refreshCookie = "education_refresh";
 
 export function sameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
+  if (!origin) return false;
   // Standalone Next.js uses its internal bind address in nextUrl behind a container proxy.
   // Compare with the explicit browser-facing origin in deployments, never forwarded headers.
-  return origin === (process.env.PUBLIC_ORIGIN ?? request.nextUrl.origin);
+  const expected = process.env.PUBLIC_ORIGIN ?? request.nextUrl.origin;
+  if (origin === expected) return true;
+  if (expected.startsWith("http://127.0.0.1:") || expected.startsWith("http://localhost:")) {
+    const alt = expected.startsWith("http://127.0.0.1:")
+      ? expected.replace("http://127.0.0.1:", "http://localhost:")
+      : expected.replace("http://localhost:", "http://127.0.0.1:");
+    return origin === alt;
+  }
+  return false;
 }
 
 export function traceHeaders(request: NextRequest): Record<string, string> {

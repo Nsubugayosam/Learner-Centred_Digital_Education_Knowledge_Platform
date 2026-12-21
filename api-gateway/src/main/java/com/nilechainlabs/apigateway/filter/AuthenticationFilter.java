@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.server.ServerWebExchange;
 
@@ -98,7 +99,9 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                         return chain.filter(exchange.mutate().request(mutated.build()).build());
                     })
                     .onErrorResume(WebClientResponseException.class,
-                            e -> forwardValidationErrorOrReject(exchange, e));
+                            e -> forwardValidationErrorOrReject(exchange, e))
+                    .onErrorResume(WebClientRequestException.class,
+                            e -> validationUnavailable(exchange));
         };
     }
 
@@ -134,6 +137,15 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
 
     private boolean isPublicEndpoint(String normalizedPath) {
         return PUBLIC_AUTH_PATHS.stream().anyMatch(normalizedPath::equals);
+    }
+
+    /**
+     * authentication-service could not be reached or timed out, so the token is neither valid nor
+     * invalid yet. Fail closed, but say "try again" rather than a misleading 500 or 401 (CHG-057).
+     */
+    Mono<Void> validationUnavailable(ServerWebExchange exchange) {
+        exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER, "2");
+        return onError(exchange, "Token validation unavailable", HttpStatus.SERVICE_UNAVAILABLE);
     }
 
     private Mono<Void> onError(ServerWebExchange exchange, String message, HttpStatus status) {

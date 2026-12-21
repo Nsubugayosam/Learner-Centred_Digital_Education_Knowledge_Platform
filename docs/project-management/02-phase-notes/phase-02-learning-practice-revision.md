@@ -1,6 +1,6 @@
 # Phase 2 - Learning, Practice and Revision
 
-**Status:** IN_PROGRESS. **Opened:** 2026-10-08. **Updated:** 2026-10-09.
+**Status:** VERIFIED for the independent local Phase 2 scope. **Opened:** 2026-10-08. **Verified:** 2026-10-16.
 Automatic progression follows AGENTS.md section 100 after the Phase 1 readiness gates passed.
 Phase 1 evidence remains in its phase note and `../07-phase-01-readiness-checklist.md`.
 
@@ -172,3 +172,154 @@ authentication-service/target-learning-provisioning-rerun.log; preserve initial 
 No known goal functional failure remains. RISK-012/018/020, hosted CI and real email delivery remain
 limitations. Phase 2 remains IN_PROGRESS. CHG-016 now implements independent activities/sessions;
 practice, feedback and revision remain unimplemented. No Git staging or commits.
+
+## CHG-016: activity/session implementation in progress
+
+Existing Learning Service now implements independent READING/GUIDED_LEARNING create/list/detail
+and status PATCH. PLANNED -> ACTIVE opens one session; ACTIVE -> COMPLETED closes it. Commands
+are owner-scoped, row-locked and idempotent for the current state. Skips/backwards transitions are
+rejected. Activity/session/outbox writes share one transaction. The inspected Learner publisher
+is reused under Learning ownership, with stable version-one facts, retry/order/metrics and trace
+headers. Infrastructure manifest now includes education.learning.events; it still needs local
+provisioning before deploying this implementation. No application auto-creation is enabled.
+
+Shared identity/projection lookup and safe error handling now serve goals and activities. Only
+projection lag carries Retry-After; an invalid lifecycle command does not suggest automatic retry.
+Unknown identity/context/status timestamp fields are rejected. Concept/resource references are
+optional logical UUIDs, not validation of resource access or existence. No activity self-report
+updates mastery or official Assessment results.
+
+My activities and narrow proxy routes are implemented in the same Next.js learner workspace.
+Browser tests cover create/start/complete/resume, ownership, HTTP tracing and actual Kafka facts.
+Frontend lint/typecheck passed. Initial Checkstyle 14 violations were fixed. Initial new tests
+failed setup because the generic Kafka spy did not match Boot's bean; using the existing named
+wildcard-spy pattern fixed it. Full verify then passed 31 tests and zero Checkstyle violations.
+Additional focused checks and final deployed/browser/image verification are still running.
+
+### CHG-016 final deployed verification (2026-10-09)
+
+The preceding in-progress entry is superseded for this bounded activity/session slice.
+**Status: VERIFIED** for personal READING/GUIDED_LEARNING activity/session lifecycle only.
+Phase 2 remains IN_PROGRESS: concept practice, feedback, PracticeCompleted and revision are next.
+
+- Full Maven verify passed 31 tests; final focused activity verify passed 12 (three added guards).
+  Final XML suites total 34 unique cases, zero failures/errors/skips. Enforced Checkstyle zero.
+  The extra tests verify topic-manifest consistency, database completion timestamp constraints
+  and broker acknowledgement followed by database rollback with stable publication identity.
+- Frontend lint/typecheck and production Docker build passed. The deployed frontend's full
+  Chromium suite passed 12 cases in 4.7 minutes: six desktop/six mobile, covering Phase 1,
+  goals and activities. Activity checks use normal OTP, start/complete/session state, fresh-login
+  persistence, second-learner denial, proxy boundaries, actual Kafka facts and Jaeger HTTP spans.
+  Desktop/mobile screenshots were inspected; overflow assertions passed.
+- The existing infrastructure initializer provisioned education.learning.events, three partitions,
+  replication factor one. Application auto-creation remains disabled. Learning and frontend were
+  recreated without resetting volumes. All three Learning migrations succeeded; three existing
+  goals remained three before browser tests added their new fixtures. All five runtime database
+  principals passed own-schema/denial probes, which rolled back.
+- Actual Kafka trace probe examined four published Started/Completed records: four matched their
+  stored W3C traceparent headers, zero invalid/missing headers. This verifies producer propagation;
+  no future Progress/Analytics production consumer has been implemented or claimed.
+- Archive CRC passed 48,683 entries/137 nested archives. Local/image/deployed JAR SHA256:
+  b81d088f6cbdad001551ce368fbfb5954648a5a6da02f37129b5fdb6358026ba.
+  Final image repo digest: sha256:e345475743ed05ba07698895b388c1cc024223e08f35f1c4de58567dac71861d.
+  Grype completed with valid unchanged database/hash/age settings and verified digest/nine layers:
+  66 findings, seven Java matches; 1 Critical/14 High/36 Medium/14 Low/1 Unknown. All tuples match
+  the reviewed CHG-015 Learning baseline. No dependency/image finding was suppressed or called clean.
+- Documentation whitespace check initially found one extra README EOF blank line; corrected and
+  rerun successfully. No activity functional test failure remains. The initial test-spy setup and
+  14 lint failures above remain recorded; no test assertion was removed to obtain passing results.
+
+Evidence: ignored scripts/verification/target/phase-02-activities/ contains packaging/startup/topic
+logs, goals-before.txt, schema-isolation.log, verified-images.json, test-summary.json, browser-all.log,
+retained browser reports/screenshots, kafka-trace-propagation.json, learning-image-grype.json and
+security-review.json. Learning logs: target-activity-compile.log, target-activity-verify.log (initial
+setup failure), target-activity-rerun.log (31-case full pass), target-activity-final.log (12-case pass).
+Earlier CHG-015 evidence is preserved separately. Its historical recovery also produced matching
+Library identities for all three recovered profiles, confirmed by a separate owner-inventory check.
+
+Git changed externally during work: main/origin moved from e693fcf to 9887d2c, timestamp
+2026-10-09T23:33:22+03:00. That commit includes prior foundation/Phase 1/goals work and an intermediate
+activity backend snapshot (278 changed paths). This implementation agent did not stage, commit,
+push or add attribution. Preserve the commit and subsequent working-tree UI/test/docs changes;
+do not mistake the intermediate committed snapshot for the final verified activity state.
+
+Next bounded task: practice sets/attempts/responses and educational feedback under roadmap 43-44,
+SR-LNG-006/007/008/011 and FR-077/078/079/080. Use the current curriculum's stable concept references,
+Learning-owned practice content/state, existing outbox/topic, and documented practice routes.
+Support repeat attempts and appropriate history; scores remain practice evidence, never official
+Assessment results or global mastery. Then implement basic scheduled/completed independent revision
+(roadmap 45, SR-LNG-009, FR-107/109). Advanced revision recommendations belong to later Progress work.
+No owner decision blocks that documented scope. RISK-012/018/020, hosted CI and email delivery remain
+limitations; no Phase 3 progression until the complete Phase 2 independent journey is verified.
+
+## CHG-017 continuation (2026-10-15)
+
+Repository-first reconstruction confirmed main/origin at 9887d2c with preserved CHG-016 UI/tests/docs
+changes. All education containers were stopped, with retained volumes. No previous slice was restarted
+or replaced. The roadmap's next task was concept practice/feedback, then basic personal revision.
+
+**Status: IMPLEMENTED, final runtime verification in progress.** V4 adds practice sets/items,
+attempts/responses and revision in learning_schema, with same-schema FKs and external logical IDs.
+Numeric questions have hints and deterministic explanatory feedback. Retries append private history;
+completion requires responses, not correctness. The server scores latest answers and freezes completed
+attempts. Repeated/concurrent completion emits one intent. Scheduled/completed revision is explicit
+learner activity, without Progress inference, reminders, official grades or mastery. Versioned optional
+development exercises reference the existing linear-equations concept; seed reruns preserve content.
+
+The existing outbox now accepts explicit Learning aggregate types. PracticeAttemptStarted,
+PracticeCompleted, RevisionScheduled and RevisionCompleted share the same envelope/topic/retry/trace
+mechanism. Responses and free text stay out of events. Next.js adds practice/history/detail/revision
+routes and links from concepts, reading and My learning through the existing narrow proxy/API client.
+
+Executed so far:
+- Initial compilation passed; Checkstyle found seven line-length violations, corrected without
+  changing behavior. Full `mvn -B -ntp clean verify` then passed 45 tests, no failures/errors/skips,
+  Checkstyle zero. Eleven new PostgreSQL integration tests cover known answers, retries, history,
+  privacy/ownership, forged fields, concurrent attempt numbering/completion and outbox rollback.
+- Frontend lint/typecheck and production Compose image build passed. Production npm audit: zero.
+- Archive integrity: 48,704 entries/137 nested archives. Local/image/deployed JAR SHA256:
+  aeb263b5a97eb7ed54dc5f0e10849a6d38c7448f32baf354a871041de89bbe66.
+- Retained-stack V4 succeeded; five preexisting goals and three activities remained unchanged.
+  Existing services and frontend are healthy. Database principal assertions all passed; the probe
+  wrapper leaked expected final psql denial status 3. Explicit success exit fixes that reporting bug;
+  the rerun is recorded separately. No permission assertion was weakened.
+- Grype correctly rejected its October 7 database as stale. Refresh is running with default
+  age/checksum validation; old results are not claimed as current. Browser suite is running.
+
+Evidence (ignored): scripts/verification/target/phase-02-practice/ and Learning
+target-practice-compile.log / target-practice-verify.log. Prior evidence remains intact.
+The per-service tracker had stale NOT_STARTED/preferences/content rows despite verified phase notes;
+these were reconciled to the recorded scoped evidence. No owner architecture decision was needed.
+
+### CHG-017 final verification and Phase 2 closure (2026-10-16)
+
+The preceding pending entries are superseded. **Phase 2 is VERIFIED for roadmap 39-48's independent
+local capability scope.** Checklist: `../08-phase-02-readiness-checklist.md`.
+
+- Full deployed Chromium suite passed 16 cases in 5.5 minutes on October 15 (eight desktop/eight
+  mobile). Includes Phase 1, goals/activities, read-practice-feedback-revision, incorrect retries,
+  retained private history, fresh OTP login, second-owner denial, CSRF and unsupported routes.
+  Desktop practice/mobile revision screenshots were inspected; overflow assertions passed.
+- Eight actual PracticeAttemptStarted/PracticeCompleted/RevisionScheduled/RevisionCompleted Kafka
+  records matched stored event metadata, correlation and W3C headers; zero invalid/missing. Browser
+  Jaeger checks found Gateway/Learning spans. Future Progress consumers are not claimed.
+- All five schema-principal probes passed; the success-exit correction reran with exit zero.
+  On October 16, stopped containers restarted without rebuilding/resetting volumes: seven goals,
+  five activities (including browser fixtures), two completed practices and two completed revisions
+  persisted; pending outbox and failed migrations both zero. Tested/image/deployed JAR hash remains
+  aeb263b5a97eb7ed54dc5f0e10849a6d38c7448f32baf354a871041de89bbe66.
+- Grype 0.119.0 refreshed normally to valid DB built 2026-10-15T06:30:36Z. Learning image repository
+  digest/all nine layers match; 72 findings: 2 Critical/15 High/39 Medium/15 Low/1 Unknown, 13 Java.
+  Six newly reported tuples were reviewed using vendor advisories, source and Maven dependency tree
+  in RISK-012. Frontend digest/all seven layers match; 51 findings: 0 Critical/17 High/25 Medium/9 Low,
+  no new tuples versus its reviewed baseline. All npm image matches are in bundled global npm,
+  not app production dependencies; current production audit again zero. No suppression or claim
+  of clean security. RISK-012/018/020 and hosted CI/email delivery limitations remain open.
+
+Evidence directory now also contains browser-passed/, browser-report/, test-summary.json,
+runtime-images.json, schema-isolation-rerun.log, kafka-trace-propagation.json, retained-before/after,
+resume-state.txt, complete Learning/frontend image scans and separate security-review JSON reports.
+Local readiness is complete; general practice authoring, additional question types, relationship/group
+scope and advanced revision remain documented extensions. No known functional failure or owner
+decision blocks Phase 3. AGENTS.md 100 automatically opens Assessment; see its new phase note.
+No staging, commits, pushes or attribution changes were made.

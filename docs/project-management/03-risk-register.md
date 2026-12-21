@@ -2,8 +2,8 @@
 
 ## Learner-Centred Digital Education and Knowledge Platform
 
-**Last Updated:** 2026-10-09
-**Updated By:** Phase 1 vulnerability review and artifact-integrity evidence
+**Last Updated:** 2026-11-19
+**Updated By:** CHG-079 demo credential log privacy follow-up
 
 ---
 
@@ -597,3 +597,374 @@ checks remain enabled and valid. No suppression or clean-security claim. Gateway
 825 inherited lint violations. Frontend production audit has zero findings. RISK-018 remains open
 despite passing final CRC/hash/coverage checks. Evidence: ignored phase-02-goals/security-review.json
 and learning-image-grype-rerun.json. The resolved historical projection gap is in the issue register.
+
+### CHG-016 activity image review (2026-10-09)
+
+Final rebuilt/deployed Learning image has the same 66 finding tuples as CHG-015, including seven
+Java findings and one Critical. Grype DB/hash/age, nine-layer/digest identity and packaged/deployed
+JAR CRC/SHA checks passed. RISK-012 and RISK-018 remain OPEN; this adds no clean-security claim.
+No dependency or infrastructure technology was introduced. Evidence: ignored
+scripts/verification/target/phase-02-activities/security-review.json and complete Grype report.
+
+### CHG-017 refreshed Learning image review (2026-10-16)
+
+RISK-012/018 remain OPEN. Grype 0.119.0 with valid database built 2026-10-15T06:30:36Z reports
+72 Learning image matches: 2 Critical, 15 High, 39 Medium, 15 Low, 1 Unknown; 13 Java matches.
+The image repository digest and all nine filesystem layers match the deployed/tested image.
+The stale October 7 database was refreshed with normal checksum/age validation, not bypassed.
+Six additional package/version/advisory tuples are now reported; application dependencies were
+not changed by practice/revision. `mvn dependency:tree` confirms spring-webmvc 6.2.19 through
+starter-web and at.yawk.lz4:lz4-java 1.10.1 through kafka-clients 3.9.2.
+
+- New scanner Critical GHSA-j9f9-w8pj-32f8 / CVE-2026-47890 is rated Low by the
+  [Spring advisory](https://spring.io/security/cve-2026-47890/): it concerns attacker-controlled
+  view fragments sent through SSE. Source inspection found no SSE emitter, event-stream response,
+  fragment renderer or view resolver in Learning; its explicit controllers return JSON. The earlier
+  [XsltView advisory](https://spring.io/security/cve-2026-47884/) was rechecked; no XSLT rendering
+  is configured. These are scoped exposure assessments, not removal of the vulnerable dependency
+  or a blanket framework exclusion. Preserve both scanner Critical ratings in the evidence.
+- New LZ4 advisories concern [frame buffer amplification](https://github.com/yawkat/lz4-java/security/advisories/GHSA-gm45-99xc-r7wv),
+  [legacy-block allocation](https://github.com/yawkat/lz4-java/security/advisories/GHSA-4v53-57pg-c464),
+  [length-based allocation](https://github.com/yawkat/lz4-java/security/advisories/GHSA-6cx8-rjf8-pr8g),
+  [recursive empty blocks](https://github.com/yawkat/lz4-java/security/advisories/GHSA-343h-94h5-c4wr),
+  and [native-library extraction](https://github.com/yawkat/lz4-java/security/advisories/GHSA-mcr4-qmvw-px4g).
+  The last is scanner High/vendor Low and requires another local user able to race writes in the
+  same temporary directory. Learning runs as spring:spring with no shared host/container mounts
+  or user-code execution. It exposes no LZ4 request decoder; Kafka remains a transitive compression
+  path, so complete unreachability is not claimed. The upstream fixes are in 1.11.2/1.11.4.
+
+Follow-up: assess a coherent LZ4 client update across affected services with Kafka regressions,
+and the already recorded Spring-stack/base-image maintenance. Existing local-development scope
+and restricted use remain the review context; this is not approval for production/public deployment.
+No findings were suppressed or reclassified in the scan. Full evidence and tuple comparison:
+scripts/verification/target/phase-02-practice/learning-image-grype.json and learning-security-review.json;
+dependency path: learning-service/target-practice-dependencies.log.
+
+CHG-017 frontend refresh (2026-10-16): exact repository digest/seven layers validated with the
+same valid October 15 database. All 51 findings match the reviewed RISK-020 baseline: 0 Critical,
+17 High, 25 Medium, 9 Low. npm findings remain in the base image's global npm tree; production npm
+audit rerun reports zero. RISK-020 remains open. Local phase closure does not imply a clean image.
+
+### CHG-019 consolidation review (2026-10-16)
+
+RISK-002 is being mitigated by the approved Knowledge/Learning deployment consolidation. Data
+retention and module-coupling checks are required before verification; see ADR 0002 and the execution
+record. Existing RISK-012/018/020 remain open. No new vulnerability or data-loss claim is inferred.
+
+### CHG-019 post-consolidation Grype review (2026-10-20)
+
+RISK-012/018/020 remain OPEN. Grype 0.119.0 scanned both freshly built consolidated images.
+Knowledge (first scan of this merged image, Curriculum+Library): 75 matches — 2 Critical, 16 High,
+41 Medium, 15 Low, 1 Unknown. Learning (Assessment module added): 74 matches — 2 Critical, 16 High,
+40 Medium, 15 Low, 1 Unknown, versus the CHG-017 pre-consolidation baseline of 72/2/15/39/15/1.
+The one-High/one-Medium increase matches ordinary database drift between scan dates, not a new
+application dependency: `mvn dependency:tree` was rerun for both services and confirms unchanged
+versions (`spring-webmvc:6.2.19`, `at.yawk.lz4:lz4-java:1.10.1`, `kafka-clients:3.9.2`), identical
+to the already-reviewed Learning baseline.
+
+Both Critical findings in both images are the same previously reviewed pair — GHSA-pc63-qcmh-9cmg
+/ CVE-2026-47884 (XsltView path limitation) and GHSA-j9f9-w8pj-32f8 / CVE-2026-47890 (SSE fragment
+corruption) — rated Medium/Low by the vendor and requiring XsltView or SSE-fragment rendering that
+these REST-only services do not configure. A fresh source search of both consolidated codebases
+(`knowledge-service/src`, `learning-service/src`) found no XsltView, SseEmitter, `text/event-stream`,
+fragment renderer, view resolver or template engine (Thymeleaf/Freemarker/Velocity) anywhere. This
+is the same scoped-exposure assessment already recorded for CHG-017, now confirmed unchanged by the
+consolidation; no scanner Critical rating was suppressed or reclassified. Consolidating Curriculum
+and Library into one process, and Assessment into Learning, introduced no new Critical/High finding
+and no new vulnerable dependency. Evidence: scratchpad `knowledge-grype.json` / `learning-grype.json`
+(session-local, not committed). Follow-up remains the same coherent Spring/LZ4 stack update tracked
+under RISK-012/018.
+
+## RISK-021 — Next.js CLI Security-Advisory Gate on the Installed Frontend Version (2026-10-23, CHG-030)
+
+**Date:** 2026-10-23. **Status:** CLOSED (2026-11-09, CHG-070: `next` upgraded from `16.4.0` to `16.4.1`, runtime image updated to `node v24.22.2` + `zlib 1.4-r0`, Grype scan confirmed 0 Critical / 0 High, and Playwright verified on desktop and mobile Chromium). Owner: dependency/
+runtime maintenance.
+
+While building the frontend for CHG-030 (Progress UI), `next build` (Next.js 16.4.0, installed
+per `frontend/package.json`) halted with `SecurityFatalError`: "Your version of Next.js is
+affected by a known security vulnerability," recommending `next upgrade --agent=security`. The
+build succeeds on an immediate retry (the tool's own documented behaviour — it stops once to
+surface the recommendation, then continues), and the production bundle this session built and
+deployed is unaffected functionally; `npm run typecheck`/`npm run lint`/`npm run build` are all
+clean otherwise. This is a genuine upstream advisory against the installed Next.js version, not
+a false positive or a finding about this session's own code.
+
+An upgrade was deliberately not performed as part of CHG-030: Next.js is the platform's one
+shared frontend framework (AGENTS.md §39), so a version bump is a wider-blast-radius change that
+needs its own regression pass across every existing Playwright journey (currently 12/12 passing
+across Phases 1-4), not something to fold silently into an unrelated feature slice
+(AGENTS.md §91/92 — keep changes bounded; do not silently change what a slice touches).
+
+**Recommended next action:** a bounded, dedicated maintenance task — read the specific advisory
+`next build` references, upgrade Next.js (and React/React DOM if the advisory requires a paired
+bump), rerun `npm run typecheck`, `npm run lint`, `npm run build`, and the full Playwright suite
+(desktop + mobile Chromium) before treating the upgrade as safe. Do not accept a major-version
+bump without checking it against the App Router/Turbopack conventions this frontend already
+depends on.
+
+## RISK-022 — AI Model Provider Has Never Been Exercised Against a Real Key (2026-10-23, CHG-034)
+
+**Date:** 2026-10-23. **Status:** OPEN; a known, deliberate boundary, not an oversight. Owner:
+whoever provisions a real `OPENAI_API_KEY`.
+
+CHG-034 built the full RAG indexing pipeline, the OpenAI provider adapter, and the Explain
+learner capability, and live-verified every graceful-degradation path with no
+`OPENAI_API_KEY` configured in this environment (correctly — ADR 0004's instruction was to read
+the key from the environment only, never to fabricate or request one out of scope). This means:
+
+- No real embedding has ever been computed or stored — every indexed chunk is `PENDING`, never
+  `EMBEDDED`.
+- No real grounded explanation has ever been generated — every live `/explain` response so far
+  is the honest `INSUFFICIENT_CONTEXT` degraded message.
+- The architecture document's Cost Management section (§101-103) and AI Safety Categories
+  (§85) have not been exercised against real token usage, real latency, or a real provider
+  failure mode (rate limiting, content-policy refusal, timeout).
+
+`OpenAIProvider` itself is unit-tested against a mocked SDK client (`test_providers.py`), and
+every consumer (`indexing`/`retrieval`/`explain`) is integration-tested against a real,
+deterministic `FakeProvider` exercising the identical code paths a real provider would use — so
+the application-side logic is genuinely verified. What remains unverified is specifically the
+boundary this ADR drew on purpose: the real network call itself.
+
+**Recommended next action, once a real key is provisioned:** confirm one real embedding
+round-trips correctly into `chunks.embedding` (via the admin re-index endpoint against a real
+published concept), confirm one real grounded `/explain` response including correct source
+citations, and review token/latency/cost before any sustained or production use. Do not treat
+"the mocked tests pass" as equivalent to "the real integration works" — re-verify for real
+before this capability is relied upon by a learner.
+
+### RISK-012 update, 2026-10-26 (CHG-040 new image)
+
+The new `organisation-service` image has a finding set identical to `learning-service` on the same
+day (77 unique, 3 Critical, none unique to the new service). Two Criticals are the existing unfixed
+Spring pair (`GHSA-pc63-qcmh-9cmg` XsltView, `GHSA-j9f9-w8pj-32f8` SSE fragments): the service uses
+neither XSLT views nor server-rendered SSE fragments. The third, `CVE-2026-111497` in base-image
+`brotli-libs` 1.2.0-r0, is newer than the last baseline; a fix (1.2.1-r0) was first observed
+2026-10-24. No JSON API service here calls brotli directly. The new image upgrades it; every other
+Alpine-based service image still carries 1.2.0-r0 until rebuilt with the same one-line `apk`
+upgrade. RISK-012 remains OPEN; no suppression applied.
+
+**Correction (same day):** the one-line `apk` upgrade of `brotli-libs` was attempted on the new image
+and could not be built: `dl-cdn.alpinelinux.org` does not resolve from this machine (NXDOMAIN from
+both the host and Docker; Docker Hub pulls still work). The edit was reverted, so NO image
+currently has the fix and the earlier "the new image upgrades it" sentence above is superseded.
+Pending: add `brotli-libs` to the `apk` upgrade line of every Alpine-based service Dockerfile and
+rebuild once the Alpine CDN is reachable (CI runners are not affected by this local DNS issue).
+
+## RISK-023 — Assessment Results Do Not Feed Concept-Level Progress (2026-10-26, found during CHG-041)
+
+**Status:** OPEN. **Found by:** the Phase 6 scoped-progress end-to-end test, whose first draft
+expected a marked assessment to produce concept progress and instead showed none.
+**Fact:** `AssessmentMarked` events carry only `learnerId`, `assessmentId`, `attemptId`, `score`
+and `maximumScore`. Learner Progress stores them as `ASSESSMENT_MARKED` evidence with a NULL
+concept (all 17 such rows in the local database), and `concept_progress` is only computed from
+evidence that has both a concept and a score. So assessment results currently never influence
+concept progress, recommendations or any tutor view; only practice evidence does.
+**Why it matters:** the Phase 4 exit narrative ("assess, collect evidence, interpret progress")
+holds for evidence collection but not for interpretation of assessment evidence at concept level.
+This is a contract gap between Assessment and Learner Progress, not a Phase 6 defect.
+**Not fixed here:** an assessment can span several concepts through its questions, so the fix is a
+design decision (per-question concept evidence versus a concept list on the event, and a versioned
+event change per AGENTS.md section 34), which belongs to the owner. **Recommended next action:**
+decide the event shape, then add per-item concept evidence with a contract test on both sides.
+
+## RISK-024 — Learner Text Sent to a Cloud AI Provider (2026-10-30, CHG-045)
+
+**Status:** OPEN, mitigated for development. **Fact:** with `AI_PROVIDER=gemini` (or `openai`), AI
+prompts carry learner-written text (questions, explanations, practice attempts) to the provider.
+Google's terms for the unpaid Gemini tier, at the time of writing, allow submitted content to be
+used to improve Google's products. **Mitigation:** Ollama (local) is the default provider; cloud
+fallback is off and needs an explicit `AI_FALLBACK_CLOUD_AUTHORIZED=true`; the free Gemini tier is
+for development and test data only. The project owner confirmed (2026-10-30) that real learner
+data will use a paid tier without that term or the local provider. **Also:** the Gemini key was
+pasted into the development conversation; it is stored only in the gitignored `.env`, but must be
+rotated in Google AI Studio before any further use.
+
+### RISK-022 update, 2026-10-30
+
+A real model has now answered through the full chain: Gemini (`gemini-3.5-flash-lite`,
+`gemini-embedding-001@768`) for Explain, Simplify, Hint (levels 1-2), Guided Reasoning, explanation
+feedback and practice generation, each about 2 s, all GROUNDED. Live testing found and fixed two
+defects that fake providers could not reveal: echoed prompt markup and LaTeX/Markdown in answers.
+RISK-022 is reduced for Gemini; the local Ollama path is recorded separately in CHG-045.
+
+## RISK-025 — Relationship Projections in Two Services Can Lag or Diverge (2026-10-31, CHG-046/047)
+
+**Status:** MITIGATED for local scope (2026-11-08, CHG-069; the measurement, replay and reconciliation parts
+were delivered in Phase 7, CHG-054-060, and this entry had not been updated). In place: consumer-lag, dead-letter
+and projection-agreement checks (`platform-ops-check.cjs`), a replay procedure in the operations runbook,
+and now scheduled checking (`--watch`) that records an alert line when a dead-letter topic grows or any check
+fails. **Residual:** nothing pages a person (no Prometheus/Grafana until a pilot needs it); the coaching
+projections still differ on the local stack (progress 67, learning 55) and that is attributed to pre-CHG-043
+facts but has not been reconciled row by row; `education.laboratory.events.dlt` holds 1 record from 2026-11-05
+(`InvalidEvidenceEventException` in learner-progress, headers read only, probably a development-time contract
+mismatch, cause unconfirmed). **Fact:** educator access is now decided from Kafka-fed projections in two
+services: Learner Progress (who may view progress) and Learning (who may assign). Each consumes the
+same Organisation facts independently, so a revocation (`MembershipEnded`,
+`CoachRelationshipEnded`) takes effect at different moments in each, and a dead-lettered fact
+leaves that service's projection wrong until it is replayed. Observed on 2026-10-31: Learning's
+first replay dead-lettered the pre-CHG-043 coaching facts, so the two projections differ for old
+local test data. **Mitigations in place:** default deny; ended rows are never reactivated;
+coaching expiry is also checked at read time; organisation facts are keyed by organisation so a
+revocation cannot overtake the grant; invalid facts go to a DLT with metrics
+(`*.access.events.dead.letter.*`). **Missing (security doc 38-39):** projection-lag measurement and
+alerting, a DLT replay procedure, and a reconciliation check between the two projections.
+**Recommended next action:** add lag and DLT alerts in Phase 7 (operational maturity) and a
+documented replay runbook before any real school or tutor data is used.
+
+### RISK-023 update, 2026-11-03: CLOSED (CHG-049 verified)
+
+The "design decision" was already made in docs/platform/09: `AssessmentMarked` documents
+`conceptResults`. Learning now publishes it and Learner Progress records concept-level evidence
+from it, idempotently and only after validating that the breakdown matches the official mark.
+CHG-049 verification passed (evidence register, 2026-11-03), so RISK-023 is CLOSED. Historical
+events keep attempt-level evidence only.
+
+### RISK-024 update, 2026-11-03: ACCEPTED by the owner
+
+The owner will not rotate the exposed free-tier Gemini key (CHG-050 item 7). Residual risk:
+someone with the conversation history could use the key against the owner's free quota. No
+learner data is exposed by the key itself. Mitigation stands: Ollama default, cloud fallback off,
+key only in the gitignored `.env`. Rotation remains recommended.
+
+### RISK-012 update, 2026-11-05 (CHG-059)
+
+`brotli-libs` is fixed in every Java image; the Alpine repository resolved again. Representative image
+`notification-service` after rebuild: Critical 2, High 12. Reviewed: the 2 Criticals are unchanged and
+not applicable (`GHSA-pc63-qcmh-9cmg` needs `XsltView`; `GHSA-j9f9-w8pj-32f8` needs SSE view
+fragments; neither is used). Still open, each with a fix available: `zlib` 1.3.2-r1 (add to the `apk`
+line), `openjdk` 21.0.12 (needs a new pinned base image), `httpcore5` 5.4.3, `snappy-java` 1.1.10.9,
+`lz4-java` 1.11.4 (transitive: confirm with `mvn dependency:tree`, then override). `sqlite-libs`
+findings have no fix yet. The frontend and ai-service images were not scanned in this pass. No
+suppression applied. RISK-012 remains OPEN.
+
+### RISK-012 update, 2026-11-09 (CHG-070)
+
+All previously unscanned images (`laboratory-service`, `frontend`, `ai-service`) were scanned with Grype
+and every fixable Critical across all stacks plus every fixable High in `frontend` and the Java stack
+were remediated and verified:
+- **Java stack (13 services, representative `laboratory-service`):** repinned to
+  `eclipse-temurin:21.0.13_9-jre-alpine@sha256:ac05c3c42b7c2f1a52c9bd52f01041fa1958231b15ebeae7420429cbc5baf474`,
+  upgraded `zlib=1.4-r0`, and overrode transitive `httpcore5`/`httpcore5-h2 5.4.3`, `snappy-java 1.1.10.9`
+  and `at.yawk.lz4:lz4-java 1.11.4`. Findings dropped from 66 (3 Critical, 13 High) to **42 (2 Critical,
+  4 High)**: only the 2 already-reviewed unreachable `spring-webmvc` findings (no upstream fix) and 4
+  unfixed `sqlite-libs` findings (pulled in by Alpine `gpg`, unused by Java services) remain.
+- **`frontend`:** upgraded `next` to `16.4.1` (closing `RISK-021`), repinned runtime stage to `node v24.22.2`
+  (`node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8`), upgraded
+  `zlib=1.4-r0`, and removed unused `npm`/`yarn` from the standalone runtime stage. Findings dropped from
+  72 (4 Critical, 25 High) to **3 (0 Critical, 0 High, 3 Medium)**.
+- **`ai-service`:** repinned to `python:3.12-slim` (`3.12.16`) and upgraded `pyjwt` to `2.14.0`. Findings
+  dropped from 229 (2 Critical, 75 High) to **211 (0 Critical, 68 High)**.
+- **Disposition:** RISK-012 is **MITIGATED for dependency/image vulnerabilities in local scope** (0 fixable
+  Criticals across the entire platform; 0 fixable Highs in `frontend` and Java services). It remains OPEN
+  only for its broader CI/CD and Checkstyle enforcement items and unfixed upstream Debian/Alpine base-image
+  advisories.
+
+### RISK-025 update, 2026-11-05 (CHG-059)
+
+Lag, dead-letter and projection-agreement measurement now exist as an on-demand check with a replay
+runbook. First run: lag 0 for all groups, no stale outbox rows, enrolment and teaching projections
+equal, coaching 37 vs 25 (the known pre-CHG-043 history). Automatic alerting is still missing, so
+RISK-025 stays OPEN until a scheduled check or alert exists.
+
+## RISK-026 — Secrets Travel in Kafka Events (2026-11-05, found during CHG-060)
+
+**Status:** MITIGATED (2026-11-08, CHG-067 and CHG-068; browser follow-up CHG-077 on 2026-11-19);
+residual risk accepted for local scope. Passwords (generated or admin-supplied) no longer travel in Kafka,
+and `education.notification.events` now keeps records for one hour instead of 7 days. The admin-created-user
+welcome-email -> reset-code -> new-password -> sign-in journey passed in desktop and mobile Chromium on the
+local stack (CHG-077). **Residual:** sign-in and reset codes still travel in Kafka for up to an hour
+(they expire in 5 minutes). **Original finding:** Authentication previously put sign-in codes, reset codes,
+and an admin-created user's plain `temporaryPassword` in `education.notification.events`. CHG-067 removed
+the password. The remaining codes are readable by anyone with Kafka access during topic retention, although
+they expire after 5 minutes. **Mitigations:** Kafka is private; notification-service neither
+stores nor logs them. **Recommended next action:** before any real pilot consider keeping codes out of Kafka
+entirely and verify the replacement delivery design with a real provider.
+
+## RISK-027 — No Qualified Scientific Reviewer Identified (2026-11-05, CHG-061)
+
+**Status:** OPEN. **Fact:** Phase 8's exit criterion (roadmap 107) needs a scientifically validated
+experiment, and AGENTS.md 23 and 55 need scientific and educational validation before publication. No
+reviewer has been named. The model's reference values were calculated from textbook chemistry by the
+implementing agent, so they are not independent validation (AGENTS.md 56). **Impact:** the software can
+be finished, but no learner can use an experiment and Phase 8 cannot close. **Mitigation:** the service
+refuses to skip governance steps, no learner route reaches a draft, and no version has been advanced.
+**Recommended next action:** the owner names a qualified chemistry teacher or scientist, then gives
+that person `LABORATORY:REVIEW`. Publishing stays with a separately granted `LABORATORY:PUBLISH`.
+
+**2026-11-19 update:** The owner paused Laboratory work for later. A source-based preparatory audit
+(`docs/virtual-laboratory/12-source-based-pre-review-audit.md`) recalculated the ideal-model values
+and flagged the missing flame-test reference table, unspecified hydrochloric-acid concentration,
+contamination simplification, ideal heat loss and AI wording for qualified review. It is not a
+substitute for that review. RISK-027 remains OPEN; all three drafts remain unreviewed in the record.
+
+## RISK-028 — No Chemistry Curriculum Exists, So Practical Evidence Relates to No Concept (2026-11-06)
+
+**Status:** MITIGATED for starter/software scope (2026-11-09, CHG-071); educational review of concept wording remains paired with `RISK-027`.
+**Fact (original):** `knowledge_schema` held one published subject, Mathematics, plus an archived
+"Mathematics Foundations" starter and 20 archived `Science E2E` subjects left behind by Playwright runs.
+There was no Chemistry subject, topic or concept, so experiment versions carried an empty `concept_ids`.
+**Mitigation (CHG-071):** `knowledge-service` (`starter-catalogue.sql` + `StarterCatalogueInitializer`) now seeds a curated `Chemistry Foundations` subject (`20000000-0000-0000-0000-000000000002`, code `CHEM-FOUNDATIONS`), topic `Acids, bases and quantitative analysis` (`30000000-0000-0000-0000-000000000101`), three child concepts (`Acid-base titration` `30000000-0000-0000-0000-000000000102`, `Flame tests for metal ions` `30000000-0000-0000-0000-000000000103`, `Temperature change in neutralisation` `30000000-0000-0000-0000-000000000104`), learning outcomes (`105`–`107`), and a `RELATED_TO` relationship (`108`), and emits `ConceptPublished` outbox facts via `PublicationBackfillService`. `laboratory-service` (`V7__curriculum_concepts_and_notebook.sql`) links the three draft experiment versions (`60000000-0000-0000-0000-000000000101`..`103`) to those three concepts while keeping `status = 'DRAFT'` (`AGENTS.md` §23). Catalogue filtering by `subject`, `conceptId`, and `q` (`LAB-SR-008`) and concept links on `/laboratory` and `/laboratory/attempts/[id]` (`LAB-SR-005`) are now live.
+**Residual:** the human educational reviewer (`RISK-027`) still confirms the concept descriptions, outcomes, and mappings before any experiment version is published (`docs/virtual-laboratory/11-experiment-readiness-records.md`).
+
+## RISK-029 — The Default Local Model Makes Chemistry Errors (2026-11-06, CHG-065)
+
+**Status:** OPEN. **Fact:** the default model, `qwen3:1.7b`, was probed live on the Laboratory explanation.
+It said phenolphthalein "changes color from pink to colorless at the endpoint" (the reverse of this
+titration), called the calculation a "dilution formula", and in one version gave two different results for
+the same data. A code check now removes invented numbers, but **nothing checks the words**. **Impact:** an
+assistant on a science bench can state wrong science fluently, which matters more here than in reading help
+because it sits beside a validated result and may borrow its authority. Only reviewers can reach it today,
+as nothing is published. **Mitigations:** the panel says it can make mistakes and that it is not a marker;
+the model decides no outcome; `LABORATORY_AI_ENABLED=false` removes it. **Recommended next action:** the
+reviewer judges real answers before first publication. Unless they accept them, publish with the assistant
+off, or use a stronger model, remembering that a cloud model needs the data-handling decision already
+recorded for learner data.
+
+## RISK-030 — Demo Account Password Written to Authentication Startup Logs (2026-11-19, CHG-079)
+
+**Status:** RESOLVED for future non-production provisioning logs. **Fact:**
+`DemoDataInitializer` logged its development seed password when it created the ADMIN and USER
+demo accounts. The initializer is excluded from the production profile, but credentials in logs
+still violate the platform security architecture. A captured-output test reproduced the leak
+before CHG-079 and passed after the password field was removed. **Residual:** historical local
+logs may still contain the public development password; this change does not purge them or alter
+the seeded credential. Recheck if demo account provisioning or logging changes.
+
+## RISK-031 — Kafka Basic Health Misses Consumer-Group Coordinator Stall (2026-12-18, CHG-082)
+
+**Continuation, 2026-12-18:** One isolated Progress consumer held two published `ResourceAccessed` records on a Knowledge partition while other projections advanced. Restarting only `education-impl-progress` advanced the committed offset from 2 to 4 and cleared lag. Cause and automatic recovery remain unverified. The ops checker now flags unknown lag and sustained nonzero lag; manual recovery does not close this risk.
+
+**Controlled outage result, 2026-12-18:** Stopping and restarting only the isolated Kafka broker produced temporary Progress rebalancing and Knowledge-topic lag. Progress cleared it without a consumer restart; AI and Notification reassigned. A subsequent real admin OTP/account setup journey passed desktop/mobile 6/6, and the final operational check passed with all checked groups at zero lag and no DLT/outbox/delivery failures. The original coordinator-only stall was not reproduced or explained, so this risk remains OPEN.
+
+**Status:** OPEN. **Observed:** The isolated `education-impl` broker answered its topic listing and
+broker API health probe, while `kafka-consumer-groups --describe --group notification-service-group`
+timed out finding the coordinator. Authentication generated a sign-in OTP, but Mailpit received no
+message. Restarting only that isolated broker restored group assignments and the subsequent real
+admin OTP browser journey passed on desktop and mobile. The AI service had also waited indefinitely
+for a coordinator during startup; a bounded startup timeout now prevents its HTTP readiness from
+hanging, but does not itself restore indexing consumption. **Impact:** health dashboards may show a
+green broker or AI HTTP service while event delivery is stalled. The AI group rejoined after its
+isolated restart and showed zero lag on all three knowledge partitions. **Next:** inspect outbox age
+and AI indexing outcome, and add an operational coordinator
+or end-to-end delivery signal before claiming Phase A cross-service readiness.
+
+**2026-12-20 distinction:** A later OTP timeout had a separate confirmed cause: the selected-service Compose start omitted Mailpit. CHG-088 makes the isolated Notification service start Mailpit and a fresh OTP browser journey passed after a controlled Mailpit stop/start. The platform ops checker also confirmed real consumer assignments and lag. Neither result reproduces or explains the earlier coordinator-only stall; RISK-031 stays OPEN.
+
+## RISK-032 — User-role revocation can remove final super-admin grant (2026-12-19)
+
+**Status:** MITIGATED AND BOUNDED RUNTIME VERIFIED; broader role lifecycle remains open. `UserRoleService.deleteById` rejects deletion of every `SUPER_ADMIN` user grant, so concurrent generic revocations cannot remove the final grant or caller's own grant. A disposable live browser journey observed HTTP 403 for that deletion and HTTP 401 for a token after its custom role was revoked; focused Auth tests passed 31/31. The `/admin` BFF now exposes confirmed ordinary role assignment/revocation but excludes `SUPER_ADMIN` and baseline `USER` grants. **Remaining:** design an explicit controlled transfer if super-admin demotion is required; verify Audit persistence and cross-service access effects for other role changes. CHG-083/084 record the bounded mitigation.
+
+## RISK-033 — Development host disk exhaustion can corrupt Docker build output (2026-12-20)
+
+**Status:** OPEN, immediate incident recovered. C: reached zero free bytes during a parallel Docker image build. The Docker daemon returned I/O errors and the first frontend image contained a zero-byte `/app/package.json`, causing startup failure. Cleaning the reproducible local npm cache recovered 8.35 GB; a no-cache frontend rebuild produced a valid 650-byte package manifest and the isolated stack became healthy without deleting volumes. **Impact:** renewed disk pressure can interrupt tests and damage disposable image layers. **Next:** monitor free host space before builds, prune unused isolated build cache when safe, and avoid simultaneous image builds near capacity. Do not treat a successful build exit alone as image integrity proof after a disk-full event.
+
+**CHG-096 recurrence, 2026-12-21** — Concurrent image export and Maven packaging exhausted C: again. Docker Desktop logged an engine failure writing init.log. Six untracked service build JARs were removed, the failed Docker engine was restarted and Audit clean verify passed. Free space remained below 1 GB after recovery. Check available space before builds and avoid overlapping image export and Maven packaging on this host. No volumes were reset.
+
+## RISK-034 — Gateway may retain unavailable Auth route after service replacement (2026-12-20)
+
+**Status:** OPEN, isolated runtime recovered. After rebuilding and replacing Authentication, both Auth health and its Eureka entry were UP, and the Gateway container could fetch Auth health directly. Gateway still returned 503 for login/OTP requests in two browser attempts. Restarting only `education-impl-gateway` restored the admin OTP and account-edit journey, which then passed 1/1; the later audit UI desktop/mobile journeys passed too. **Impact:** an Auth rolling replacement may leave sign-in unavailable beyond Auth readiness. **Next:** reproduce with a controlled isolated replacement while tracing Gateway load-balancer discovery state and requests; add a recovery assertion to deployment verification. No production root cause or automatic recovery claim is established.
+
+## RISK-035 — Intermittent Authentication response timeout in expanded admin journey (2026-12-21)
+
+**Status:** OPEN. During the expanded desktop admin regression, Gateway accepted a POST to reactivate a disposable account, timed out reading Auth, and returned 503; the same request did not produce a successful response. Auth health checks remained successful. The test then stopped before role deletion. A separate focused role-deletion journey passed desktop and mobile, so this is an intermittent runtime issue in the longer workflow, with root cause not established. **Impact:** account administration may intermittently fail despite green container health. **Next:** repeat a bounded account status transition while collecting Auth request timing, PostgreSQL waits, Gateway read timeout and host resource metrics; distinguish service latency from a host pause before changing timeout settings.

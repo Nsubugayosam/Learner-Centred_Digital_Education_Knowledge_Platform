@@ -11,6 +11,10 @@
 **Future Integrated Domain:** Virtual Laboratory  
 **Design Principle:** The user experiences one coherent education platform, not a collection of backend services.
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -3150,10 +3154,10 @@ The user should never need to understand that the platform contains:
 ```text
 learner-service
 organisation-service
-curriculum-service
-library-service
+knowledge-service / curriculum module
+knowledge-service / library module
 learning-service
-assessment-service
+learning-service / assessment module
 learner-progress-service
 ai-service
 ```

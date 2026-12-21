@@ -3,7 +3,7 @@
 ## Learner-Centred Digital Education and Knowledge Platform
 
 **Document:** Testing & Quality Assurance Strategy  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Architecture and Engineering Baseline  
 **Primary Backend:** Java Spring Boot  
 **Frontend:** Next.js  
@@ -15,6 +15,16 @@
 **Security Scanning:** Grype + NVD-backed vulnerability analysis  
 **Java Dependency Analysis:** Maven Dependency Tree  
 **Implementation Assumption:** Existing reusable API Gateway, Discovery Service, Authentication Service and infrastructure baseline will be adapted rather than rebuilt.
+
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
+> Verification cadence governance update (owner-approved, 2026-10-22): sections 189-195 are the
+> authoritative policy for *when* each test category runs during implementation (tiered, slice-
+> and milestone-based, with evidence reuse) — they govern pacing only and do not remove any
+> requirement in sections 1-188. See `AGENTS.md` sections 101-105 for the agent-facing summary and
+> `docs/project-management/10-verification-evidence-register.md` for the evidence register.
 
 ---
 
@@ -770,7 +780,7 @@ Examples:
 → learner-service
 
 /api/v1/library/**
-→ library-service
+→ knowledge-service / library module
 
 /api/v1/learning/**
 → learning-service
@@ -900,7 +910,7 @@ payload
 Architecture tests should verify that:
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 publishes:
@@ -2278,7 +2288,7 @@ Architecture itself can regress.
 Examples to prevent:
 
 ```text
-Learning starts querying curriculum_schema directly.
+Learning starts querying knowledge_schema directly.
 ```
 
 ```text
@@ -3204,3 +3214,278 @@ Acceptable Laboratory Quality
 The final rule is:
 
 > **Reuse proven foundations, test architectural boundaries, automate repeatable quality checks, use Playwright and Chromium for real learner journeys, use Grype and vulnerability intelligence to protect dependencies and containers, use Maven dependency analysis to understand Java risk, use OpenTelemetry and Jaeger to make distributed behaviour visible, and treat educational correctness—not merely technical success—as the ultimate measure of platform quality.**
+
+---
+
+# 189. Verification Tiers and Testing Cadence
+
+> **Owner-approved governance update (2026-10-22).** Sections 1-188 above remain the complete
+> catalogue of *what* must be testable. Sections 189-195 below are the authoritative policy for
+> *when* and *how often* each category of check actually runs during ordinary implementation.
+> They do not remove, weaken or replace any requirement above. `AGENTS.md` sections 101-105
+> summarise this policy for agents; this document is the detailed, authoritative version both
+> point to.
+
+The previous working pattern — re-running the full unit/integration suite, a full Playwright
+pass, and a full Grype scan after nearly every small edit — consumed implementation time without
+adding proportional confidence, because most individual edits do not change the risk profile of
+the whole system. The corrected model ties verification effort to the size of the change and the
+risk it carries:
+
+```text
+Level 1: Individual Task        → implement, do not broadly re-verify
+Level 2: Completed Functional Slice → targeted verification at the boundary
+Level 3: Major Milestone        → broader proportionate regression
+Level 4: Release / Deployment   → full mandatory gate, no shortcuts
+```
+
+## Level 1 — Individual implementation task
+
+Examples: one DTO, one repository method, one small UI component, one validation rule, one
+Checkstyle fix, one renamed field.
+
+```text
+Continue implementing toward the enclosing functional slice.
+Do not run the full unit/integration suite for the whole service.
+Do not run Grype merely because source code changed.
+Do not run the full Playwright suite.
+Avoid repeated full application rebuilds unless technically necessary to proceed.
+```
+
+A compile check, a single targeted test, or a focused manual verification is appropriate at this
+level when it is the fastest way to confirm the specific change is correct. The distinction is
+between *a quick, targeted check* and *re-running everything that previously passed*.
+
+Section 190's high-risk categories are the exception: a Level 1 change touching one of them still
+requires a timely, focused check immediately, not deferred to the next slice boundary.
+
+## Level 2 — Completed functional slice
+
+A functional slice (section 191) is a coherent, demonstrable capability — not an arbitrary batch
+size, and not a single isolated edit. On completing one:
+
+```text
+1. Run the unit tests for the components the slice touched.
+2. Run the integration tests the slice's behaviour depends on.
+3. Run the relevant API/contract tests.
+4. Run the Playwright journeys the slice actually changes (section 194) — not the full suite
+   unless the slice plausibly affects a shared component (auth, routing, layout).
+5. Verify the slice's documented acceptance criteria directly.
+6. Record the result in the verification evidence register (section 192).
+7. Continue to the next planned slice.
+```
+
+Do not run suites unrelated to the slice merely because the slice finished — e.g. completing a
+Learning feature does not justify re-running Library's or Curriculum's full suite if neither was
+touched.
+
+## Level 3 — Major milestone
+
+Examples: a completed implementation phase, a full business module, several integrated slices
+that together change end-to-end behaviour, a consolidation or architecture-boundary change.
+
+Run broader testing proportionate to what actually changed across the milestone: the full backend
+suite for every service that changed, the full Playwright suite if any browser-facing surface
+changed, and a fresh Grype scan if any dependency or image changed. This is where comprehensive
+regression belongs — not after every Level 1 edit.
+
+## Level 4 — Release / deployment
+
+Run every mandatory release, regression, security, migration, performance and acceptance check
+already required by sections 123, 163, 171 and 187. CI (`.github/workflows/ci.yml`) already runs
+full build/test/dependency-tree/Checkstyle/Grype/Playwright on every push and pull request — this
+is the project's existing Level 4 gate. An interactive agent session doing ordinary implementation
+work does not need to duplicate that pipeline locally; it should rely on it, and only run the
+equivalent checks interactively when CI is not an available option for the task at hand (for
+example, verifying a live-deployed change against a running local stack, which CI cannot do).
+
+Never weaken, skip, or treat as optional any check this level already requires, regardless of how
+much implementation speed that would gain.
+
+---
+
+# 190. High-Risk Verification Triggers
+
+Independent of tier, a change touching any of the following requires timely, focused
+verification before moving on to the next task — this exception exists specifically so that
+tier-based pacing (section 189) never becomes an excuse to accumulate untested risk in these
+areas:
+
+```text
+Transaction atomicity
+Data integrity
+Idempotency
+Concurrency safety
+Authorization and access control
+Relationship / organisation / tenant isolation
+Database migration correctness
+Security-sensitive functionality
+Kafka event delivery and outbox correctness
+Audit integrity
+Mandatory compliance requirements
+Scientific-model correctness (Virtual Laboratory, sections 143-152)
+Financial or inventory correctness (if and when such capability exists)
+```
+
+The required response is a *targeted* check scoped to the actual risk — not re-running the entire
+pipeline. A migration change needs a migration test, not a full Playwright pass. An authorization
+change needs an authorization test, not a full Grype rescan.
+
+---
+
+# 191. Functional Slice Is the Normal Unit of Testing
+
+A functional slice is a coherent, demonstrable business capability — the smallest unit of work
+this project tracks as verified. It normally includes whatever subset of frontend, backend,
+database, business rules, permissions and integrations the capability actually needs; it is not
+required to touch every layer when the capability doesn't call for it.
+
+```text
+Example slices already delivered on this project:
+Independent learner profile creation and preferences
+Curriculum browse (framework/level/subject/concept/outcome)
+Library catalogue, reading, bookmarks, highlights, annotations
+Independent learning goal / activity / session lifecycle
+Practice attempt with automatic feedback
+Assessment question authoring
+Assessment question-bank grouping
+Assessment assembly and one-way publication
+Learner assessment attempt with OPEN access policy
+Assessment domain events
+```
+
+A slice is not:
+
+```text
+A single DTO
+A single repository method
+A single UI component in isolation
+A single Checkstyle fix
+```
+
+Those are Level 1 tasks (section 189) that compose into a slice; they do not individually trigger
+Level 2 verification.
+
+---
+
+# 192. Verification Evidence Register and Reuse
+
+The authoritative, living register is
+`docs/project-management/10-verification-evidence-register.md`. It exists so that previously
+executed, still-valid verification is reused rather than repeated, while previously failed or
+invalidated verification is never silently assumed to be fine.
+
+Each register entry should record, as applicable:
+
+```text
+Check identification (what was run)
+Related feature / component / slice
+Source revision or change fingerprint
+Test code and configuration fingerprint
+Dependency / artifact fingerprint (image digest, lockfile hash, etc.)
+Verification environment
+Last execution date
+Execution result
+Evidence location (log path, report path, CI run link)
+Known failures
+Conditions that would require re-execution
+```
+
+Before re-running any check, classify it:
+
+```text
+Previously passed and still applicable  -> reuse, do not re-run
+Previously failed                        -> still open; do not claim it passed
+Invalidated by a relevant change         -> re-run
+Not yet verified                         -> run it
+Due for a scheduled/mandatory reassessment -> run it regardless of code changes
+```
+
+A session restart, by itself, invalidates nothing. Evidence is invalidated by changes to its
+recorded fingerprints (source, test code, dependencies, environment) — not by the passage of time
+or the start of a new agent session, except where a check is explicitly scheduled/periodic (for
+example, Grype's "unchanged dependencies are not permanently safe" rule in section 193).
+
+Never report reused historical evidence as if it were just executed. Never use a valid-but-
+unrelated piece of evidence to paper over a check that genuinely has not run, or one that failed.
+
+---
+
+# 193. Grype Scanning Cadence
+
+Re-scan when, and only when, one of these is true:
+
+```text
+A dependency (direct or transitive) changed
+A container image or packaged artifact changed
+The Grype configuration or database meaningfully changed
+A newly relevant security advisory applies to an already-identified finding
+A scheduled or release-gated scan is due
+```
+
+Do not re-scan an unchanged image merely because unrelated application source code changed
+elsewhere in the repository — a change to one service's controller does not invalidate another
+service's already-scanned image, and does not even invalidate the *same* service's image scan if
+its dependency set and base image are unchanged.
+
+CI (`.github/workflows/ci.yml`, `image-scan` job) already scans every service's image on every
+push and pull request. During ordinary interactive implementation, prefer that scheduled run over
+a redundant interactive scan; run Grype interactively when actively investigating a specific
+finding, verifying a dependency upgrade, or performing a release-gate check CI has not yet run.
+
+This does not relax section 67's severity triage or section 180's exception-documentation
+requirement, and it does not mean scanning less often overall — unchanged dependencies can still
+develop new disclosed vulnerabilities with no code change at all, so periodic/release re-scanning
+must continue regardless of implementation activity.
+
+---
+
+# 194. Playwright Execution Cadence
+
+Select tests by the affected journey during implementation, rather than defaulting to the full
+suite:
+
+```text
+Level 1 (individual task): no Playwright run.
+Level 2 (completed slice): the specific journeys the slice touches.
+Level 3 (major milestone): broader relevant regression across the milestone's journeys.
+Level 4 (release): the full required suite (section 126/177), no exceptions.
+```
+
+"The journeys the slice touches" includes any journey that shares a component the slice modified
+— a change to shared layout, authentication, or the API proxy's route allowlist should re-run
+every journey that depends on it, not just the one the slice was nominally about, because a
+shared-component regression is exactly the failure mode isolated per-feature testing would miss.
+
+Do not run the full suite after a small, non-browser-facing backend change with no frontend
+impact. Do run it in full before a release or major milestone, and immediately whenever a change
+could plausibly affect a shared component used by many journeys, even outside a formal milestone.
+
+---
+
+# 195. Reconciling This Cadence With Existing Quality Gates
+
+Sections 189-194 govern *pacing* — they change nothing about *what* must eventually be true.
+They do not:
+
+```text
+Remove any required test category from sections 1-188.
+Lower the CI quality gates in section 123.
+Change what blocks a release in section 163.
+Relax the Definition of Done in section 171.
+Weaken any architectural quality invariant in section 187.
+Excuse hiding a failing test or an unresolved risk.
+```
+
+They do change:
+
+```text
+When a given check runs during ordinary implementation.
+How much of the suite runs at a given point.
+Whether a previously-passed, still-valid result may be reused instead of re-executed.
+```
+
+If any instruction elsewhere in project documentation appears to require full-suite re-execution
+after every minor change, sections 189-194 take precedence for ordinary implementation pacing;
+mandatory release/security gates (section 123, 163, 176, 180) are never superseded by this
+reconciliation.

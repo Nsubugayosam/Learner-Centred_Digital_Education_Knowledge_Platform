@@ -39,3 +39,24 @@ full curriculum governance and organisation relationships follow the documented 
 For coexistence with other local projects, set the optional `EDUCATION_*_PORT` variables in the
 root `.env`. Container-to-container addresses remain unchanged. A host-run frontend may set
 `GATEWAY_URL` to the overridden gateway port; the Compose frontend uses its internal address.
+# Phase 2 activity continuation
+
+The existing My learning workspace includes personal activity planning, start and completion,
+with session timestamps and persistence after a fresh sign-in. It uses the same API client,
+HttpOnly authentication cookies and origin-checked proxy. No browser connects to Kafka.
+`tests/phase-02-activities.spec.ts` verifies the real OTP journey, private ownership, lifecycle,
+Jaeger HTTP spans and actual Learning facts using a local test-only Kafka receiver. Run it with
+the deployed stack and the same Playwright configuration as the goal/reader suites.
+
+## Phase 2 practice and revision
+
+`/practice` lists published concept practice and private attempt history; `/practice/{id}` supports
+numeric answers, hints, feedback, retries and explicit completion. Concepts and reading link into
+practice. `/revision` lists personal revision; concept and completed-practice links select a
+concept to schedule. All changes use the existing API client and origin-checked proxy. Scores
+are practice feedback, not official grades or mastery; revision completion is self-reported.
+
+`tests/phase-02-practice.spec.ts` covers reading through practice/revision, incorrect-answer retry,
+feedback history, fresh OTP sign-in, another learner's denial, Kafka facts and Jaeger HTTP spans
+on desktop/mobile Chromium. The optional local practice fixture is configured in Learning,
+not embedded as answer keys in the frontend. Test credentials remain synthetic and ephemeral.

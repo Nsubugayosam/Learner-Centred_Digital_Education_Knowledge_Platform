@@ -9,6 +9,7 @@ public interface user_roles_dao {
     Optional<user_roles> findById(UUID id);
     List<user_roles> findAll();
     List<user_roles> findByUserId(UUID userId);
+    List<user_roles> findByRoleId(UUID roleId);
     user_roles save(user_roles entity);
     void deleteById(UUID id);
     void deleteByUserId(UUID userId);

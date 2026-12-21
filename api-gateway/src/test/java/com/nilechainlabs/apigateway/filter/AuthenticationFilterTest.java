@@ -191,6 +191,16 @@ class AuthenticationFilterTest {
     }
 
     @Test
+    void unreachableAuthenticationFailsClosedWithARetryableStatus() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/api/v1/learners/me"));
+
+        filter.validationUnavailable(exchange).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(exchange.getResponse().getHeaders().getFirst("Retry-After")).isEqualTo("2");
+    }
+
+    @Test
     void plainInvalidTokenErrorKeepsBareUnauthorizedBehavior() {
         WebClientResponseException invalidToken = WebClientResponseException.create(
                 HttpStatus.UNAUTHORIZED.value(), HttpStatus.UNAUTHORIZED.getReasonPhrase(),

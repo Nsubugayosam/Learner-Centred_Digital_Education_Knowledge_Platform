@@ -354,6 +354,8 @@ public class AuthService {
         List<String> authorities = new ArrayList<>();
         List<user_roles> userRoles = userRoleService.findByUserId(userId);
         for (user_roles ur : userRoles) {
+            if (!rolesRepository.findById(ur.getRoleId())
+                    .map(role -> "ACTIVE".equals(role.getStatus())).orElse(false)) continue;
             List<role_permissions> rolePerms = rolePermissionService.findByRoleId(ur.getRoleId());
             for (role_permissions rp : rolePerms) {
                 permissionService.findById(rp.getPermissionId())
@@ -367,6 +369,7 @@ public class AuthService {
         LinkedHashSet<String> roleNames = new LinkedHashSet<>();
         for (user_roles userRole : userRoleService.findByUserId(userId)) {
             rolesRepository.findById(userRole.getRoleId())
+                    .filter(role -> "ACTIVE".equals(role.getStatus()))
                     .map(roles::getRoleName)
                     .ifPresent(roleNames::add);
         }
@@ -411,9 +414,16 @@ public class AuthService {
         if (user == null || !"ACTIVE".equals(user.getStatus())) {
             throw new AccountNotActiveException(user == null ? "DELETED" : user.getStatus());
         }
-        List<String> authorities = jwtUtils.getAuthoritiesFromJwtToken(token);
-        String role = jwtUtils.getRoleFromJwtToken(token);
-        List<String> roles = jwtUtils.getRolesFromJwtToken(token);
+        List<String> tokenAuthorities = jwtUtils.getAuthoritiesFromJwtToken(token);
+        List<String> tokenRoles = jwtUtils.getRolesFromJwtToken(token);
+        List<String> authorities = buildAuthorities(userId);
+        List<String> roles = buildRoleNames(userId);
+        if (!new java.util.HashSet<>(authorities).equals(new java.util.HashSet<>(tokenAuthorities))
+                || !new java.util.HashSet<>(roles).equals(new java.util.HashSet<>(tokenRoles))) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Account access changed; sign in again");
+        }
+        String role = roles.isEmpty() ? null : roles.get(0);
 
         java.util.HashMap<String, Object> result = new java.util.HashMap<>();
         result.put("email", email);

@@ -57,10 +57,10 @@ Discovery Service
 Authentication Service
 Learner Service
 Organisation Service
-Curriculum Service
-Library Service
+Curriculum module in Knowledge Service
+Library module in Knowledge Service
 Learning Service
-Assessment Service
+Assessment module in Learning Service
 Learner Progress Service
 AI Service
 Notification Service where required
@@ -175,7 +175,7 @@ Curriculum definitions shall not be duplicated as authoritative Laboratory recor
 
 Experiments may reference approved Library resources.
 
-Library Service remains authoritative for resource metadata and access.
+Library module in Knowledge Service remains authoritative for resource metadata and access.
 
 ---
 
@@ -815,7 +815,7 @@ Laboratory Service
 while:
 
 ```text
-Assessment Service
+Assessment module in Learning Service
 → owns formal assessment submission/result
 ```
 
@@ -1504,7 +1504,7 @@ The following must remain true:
 8. Scientific models determine outcomes.
 9. AI only explains or assists.
 10. AI failure does not disable simulation.
-11. Assessment Service owns official formal results.
+11. Assessment module in Learning Service owns official formal results.
 12. Learner Progress owns global progress interpretation.
 13. Laboratory owns only `laboratory_schema`.
 14. No cross-schema application SQL.

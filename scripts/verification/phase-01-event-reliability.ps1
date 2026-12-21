@@ -262,7 +262,7 @@ services:
         try {
             $trace = Invoke-RestMethod -Uri "http://localhost:16686/api/traces/$traceId" -TimeoutSec 5
             $services = @($trace.data[0].processes.PSObject.Properties | ForEach-Object { $_.Value.serviceName })
-            return 'api-gateway' -in $services -and 'learner-service' -in $services -and 'library-service' -in $services
+            return 'api-gateway' -in $services -and 'learner-service' -in $services -and 'knowledge-service' -in $services
         } catch { return $false }
     } 'Jaeger links Gateway, Learner and Kafka-fed Library in the creation trace'
     Write-Output "INFO verified Jaeger trace: $traceId"

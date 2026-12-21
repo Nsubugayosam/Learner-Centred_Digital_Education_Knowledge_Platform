@@ -11,6 +11,10 @@
 **Messaging:** Apache Kafka  
 **Future Integrated Domain:** Virtual Laboratory
 
+> Deployment alignment (CHG-019, owner-approved 2026-10-16): Curriculum and Library are
+> separate modules of `knowledge-service`; Assessment is a module of `learning-service`.
+> Domain authority and requirement IDs are unchanged. See [ADR 0002](../adr/0002-consolidate-knowledge-and-assessment.md).
+
 ---
 
 # 1. Purpose
@@ -82,10 +86,8 @@ education_platform_db
 ├── identity_schema
 ├── learner_schema
 ├── organisation_schema
-├── curriculum_schema
-├── library_schema
+├── knowledge_schema
 ├── learning_schema
-├── assessment_schema
 ├── learner_progress_schema
 ├── subscription_schema
 ├── notification_schema
@@ -105,10 +107,8 @@ The exact physical schemas may be introduced progressively as services are imple
 | `identity_schema` | Authentication Service |
 | `learner_schema` | Learner Service |
 | `organisation_schema` | Organisation Service |
-| `curriculum_schema` | Curriculum Service |
-| `library_schema` | Library Service |
-| `learning_schema` | Learning Service |
-| `assessment_schema` | Assessment Service |
+| `knowledge_schema` | Knowledge Service: Curriculum and Library modules |
+| `learning_schema` | Learning Service: Learning and Assessment modules |
 | `learner_progress_schema` | Learner Progress Service |
 | `subscription_schema` | Subscription/Entitlement Service or Module |
 | `notification_schema` | Notification Service |
@@ -141,7 +141,7 @@ learning-service
       X
       ↓
 SELECT *
-FROM curriculum_schema.concept
+FROM knowledge_schema.concept
 ```
 
 is prohibited.
@@ -149,7 +149,7 @@ is prohibited.
 Likewise:
 
 ```text
-assessment-service
+learning-service / assessment module
       X
       ↓
 UPDATE learner_progress_schema...
@@ -174,8 +174,7 @@ learning_schema
 The same principal should not have unrestricted access to:
 
 ```text
-library_schema
-assessment_schema
+knowledge_schema
 learner_progress_schema
 ```
 
@@ -201,7 +200,7 @@ but must not define database foreign keys to:
 
 ```text
 learner_schema
-curriculum_schema
+knowledge_schema
 organisation_schema
 ```
 
@@ -228,7 +227,7 @@ Local Projection
 Example:
 
 ```text
-Curriculum Service
+Curriculum module in Knowledge Service
       ↓
 ConceptPublished
       ↓
@@ -340,7 +339,7 @@ It does not transfer ownership.
 Example:
 
 ```text
-assessment_schema.question
+learning_schema.question
     concept_id
 ```
 
@@ -777,7 +776,7 @@ status
 
 `subject_id` is an external logical reference to Curriculum.
 
-No database FK crosses into `curriculum_schema`.
+No database FK crosses into `knowledge_schema`.
 
 ---
 
@@ -920,13 +919,13 @@ Only relevant fields need to be populated for a particular assignment.
 Schema:
 
 ```text
-curriculum_schema
+knowledge_schema
 ```
 
 Owner:
 
 ```text
-curriculum-service
+knowledge-service / curriculum module
 ```
 
 ---
@@ -1050,13 +1049,13 @@ All referenced concept IDs remain inside the same schema.
 Schema:
 
 ```text
-library_schema
+knowledge_schema
 ```
 
 Owner:
 
 ```text
-library-service
+knowledge-service / library module
 ```
 
 ---
@@ -1527,13 +1526,13 @@ left_at
 Schema:
 
 ```text
-assessment_schema
+learning_schema
 ```
 
 Owner:
 
 ```text
-assessment-service
+learning-service / assessment module
 ```
 
 ---
@@ -1788,7 +1787,7 @@ Every evidence item should preserve provenance.
 For example:
 
 ```text
-source_service = assessment-service
+source_service = learning-service / assessment module
 source_reference_id = assessment_result_id
 ```
 
@@ -3246,7 +3245,7 @@ Foreign keys, uniqueness rules and constraints should be used freely within the 
 Example:
 
 ```text
-assessment_schema
+learning_schema
 Assessment
    ↓ FK
 AssessmentVersion
@@ -3333,20 +3332,20 @@ PostgreSQL stores:
 | Organisation Membership | `organisation_schema` |
 | School Enrolment | `organisation_schema` |
 | Coaching Relationship | `organisation_schema` |
-| Curriculum | `curriculum_schema` |
-| Subject | `curriculum_schema` |
-| Concept | `curriculum_schema` |
-| Learning Outcome | `curriculum_schema` |
-| Resource | `library_schema` |
-| Reading Position | `library_schema` |
-| Bookmark | `library_schema` |
+| Curriculum | `knowledge_schema` |
+| Subject | `knowledge_schema` |
+| Concept | `knowledge_schema` |
+| Learning Outcome | `knowledge_schema` |
+| Resource | `knowledge_schema` |
+| Reading Position | `knowledge_schema` |
+| Bookmark | `knowledge_schema` |
 | Learning Goal | `learning_schema` |
 | Learning Activity | `learning_schema` |
 | Practice Attempt | `learning_schema` |
 | Revision Activity | `learning_schema` |
-| Assessment | `assessment_schema` |
-| Submission | `assessment_schema` |
-| Assessment Result | `assessment_schema` |
+| Assessment | `learning_schema` |
+| Submission | `learning_schema` |
+| Assessment Result | `learning_schema` |
 | Learning Evidence | `learner_progress_schema` |
 | Progress Interpretation | `learner_progress_schema` |
 | Learning Gap | `learner_progress_schema` |
@@ -3470,7 +3469,7 @@ without an independent learner identity.
 ```sql
 SELECT *
 FROM learning_schema.activity a
-JOIN curriculum_schema.concept c
+JOIN knowledge_schema.concept c
   ON ...
 ```
 
@@ -3496,7 +3495,7 @@ written by multiple services.
 learning_schema
     FK
       ↓
-curriculum_schema
+knowledge_schema
 ```
 
 ---
@@ -3703,9 +3702,9 @@ Conceptually:
 ```text
 Today
 education_platform_db
-├── library_schema
+├── knowledge_schema
 ├── learning_schema
-└── assessment_schema
+└── learning_schema
 ```
 
 could later become:
@@ -3835,13 +3834,13 @@ The following rules are mandatory.
                            │
          ┌─────────────────┼──────────────────┐
          │                 │                  │
- curriculum_schema   library_schema     learning_schema
+ knowledge_schema   knowledge_schema     learning_schema
          │                 │                  │
          └─────────────────┼──────────────────┘
                            │
               ┌────────────┴─────────────┐
               │                          │
-      assessment_schema         laboratory_schema
+      learning_schema         laboratory_schema
                                       Future
               │                          │
               └────────────┬─────────────┘
@@ -3942,3 +3941,12 @@ Audit preserves accountability.
 ```
 
 The database structure exists to preserve those boundaries.
+## CHG-019 migration discipline
+
+Knowledge uses one datasource and one schema with separate `flyway_curriculum_history` and
+`flyway_library_history` tables. Original migration files/checksums are retained. Fresh shared-schema
+installation uses a version-zero baseline for the second history, then executes every V1+ migration.
+Existing histories are moved intact, never repaired or replaced by a baseline. Empty legacy schemas
+are retained for rollback evidence but contain no active tables. Assessment tables use the
+`assessment_` prefix inside learning_schema, starting at V5; Learning V1-V4 remain unchanged.
+Module boundaries forbid direct access to another module's persistence even within the shared schema.

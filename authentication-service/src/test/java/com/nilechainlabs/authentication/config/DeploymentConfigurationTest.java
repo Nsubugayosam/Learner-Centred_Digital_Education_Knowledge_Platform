@@ -32,8 +32,7 @@ class DeploymentConfigurationTest {
     String[][] services = {
         {"authentication-service", "authentication_service_db_user", "identity_schema", "AUTH_DB_PASSWORD"},
         {"learner-service", "learner_service_db_user", "learner_schema", "LEARNER_DB_PASSWORD"},
-        {"curriculum-service", "curriculum_service_db_user", "curriculum_schema", "CURRICULUM_DB_PASSWORD"},
-        {"library-service", "library_service_db_user", "library_schema", "LIBRARY_DB_PASSWORD"},
+        {"knowledge-service", "knowledge_service_db_user", "knowledge_schema", "KNOWLEDGE_DB_PASSWORD"},
         {"learning-service", "learning_service_db_user", "learning_schema", "LEARNING_DB_PASSWORD"}
     };
     for (String[] service : services) {

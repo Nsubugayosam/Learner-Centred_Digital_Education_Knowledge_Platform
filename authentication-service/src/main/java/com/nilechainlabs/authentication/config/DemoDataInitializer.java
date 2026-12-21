@@ -76,8 +76,8 @@ public class DemoDataInitializer implements ApplicationRunner {
                     .forcePasswordChange(true)
                     .build();
             users saved = userRepository.save(created);
-            log.info("Demo account provisioned for role {}: username={}, email={}, password={}",
-                    role.getRoleName(), saved.getUsername(), saved.getEmail(), SEEDED_PASSWORD);
+            log.info("Demo account provisioned for role {}: username={}, email={}",
+                    role.getRoleName(), saved.getUsername(), saved.getEmail());
             return saved;
         });
 
